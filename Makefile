@@ -2,7 +2,7 @@ PY ?= python3.12
 VENV := .venv
 RUN := $(VENV)/bin/python
 
-.PHONY: setup train predict validate demo sample clean
+.PHONY: setup train predict validate demo frontend sample clean
 
 setup:
 	$(PY) -m venv $(VENV)
@@ -21,9 +21,12 @@ validate:
 
 demo:
 	@test -f models/stops.joblib || $(MAKE) train
-	$(RUN) -m src.export_demo
 	@echo "Demo: http://localhost:8501"
-	$(RUN) -m http.server 8501 --bind 127.0.0.1 --directory app/web
+	$(RUN) -m uvicorn src.api:app --host 127.0.0.1 --port 8501
+
+frontend:
+	cd frontend && npm ci && npm run build
+
 
 
 sample:

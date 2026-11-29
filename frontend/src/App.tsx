@@ -1,0 +1,88 @@
+import { motion } from "framer-motion";
+import { LayoutGrid, Pickaxe, Route } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { api, type Lang, type Meta, type Stop, type Trip } from "./lib/api";
+import { I18n, makeT, shiftLabel } from "./lib/i18n";
+import { StopsView } from "./views/StopsView";
+import { TripsView } from "./views/TripsView";
+
+type View = "stops" | "trips";
+const params = new URLSearchParams(location.search);
+
+export default function App() {
+  const [lang, setLang] = useState<Lang>(params.get("lang") === "kz" ? "kz" : "ru");
+  const [view, setView] = useState<View>(params.get("tab") === "trips" ? "trips" : "stops");
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [shift, setShift] = useState<string | null>(null);
+  const [stops, setStops] = useState<Stop[] | null>(null);
+  const [trips, setTrips] = useState<Trip[] | null>(null);
+  const [error, setError] = useState(false);
+  const T = useMemo(() => makeT(lang, meta), [lang, meta]);
+
+  useEffect(() => {
+    api.meta().then((m) => { setMeta(m); setShift(m.shifts[0]); }).catch(() => setError(true));
+    api.trips().then(setTrips).catch(() => setError(true));
+  }, []);
+  useEffect(() => {
+    if (shift) api.stops(shift).then(setStops).catch(() => setError(true));
+  }, [shift]);
+  useEffect(() => {
+    const url = new URL(location.href);
+    url.searchParams.set("tab", view);
+    url.searchParams.set("lang", lang);
+    history.replaceState(null, "", url);
+    document.documentElement.lang = lang === "kz" ? "kk" : "ru";
+  }, [view, lang]);
+
+  const nav: { v: View; icon: typeof LayoutGrid }[] = [
+    { v: "stops", icon: LayoutGrid },
+    { v: "trips", icon: Route },
+  ];
+
+  return (
+    <I18n.Provider value={T}>
+      <div className="mx-auto my-6 max-w-[1480px] overflow-hidden rounded-[34px] bg-frame px-7 pb-7 pt-6 shadow-[0_30px_80px_-40px_rgba(21,23,28,.35)]"
+        style={{ background: "radial-gradient(1100px 520px at 50% 24%, #F8F8FA 0%, #EDEEF1 70%)" }}>
+        <header className="mb-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+          <div className="flex items-center gap-3 text-[26px] font-semibold tracking-[-0.03em]">
+            <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden><rect x="3" y="3" width="32" height="32" rx="11" fill="none" stroke="#15171C" strokeWidth="4.5" /><path d="M12 25 L19 13 L26 25 Z" fill="#A285F4" /></svg>
+            Smart Mining.
+          </div>
+          <nav className="flex gap-2.5">
+            {nav.map(({ v, icon: Icon }) => (
+              <button key={v} onClick={() => setView(v)} aria-label={T.t(v)} title={T.t(v)}
+                className={`relative flex h-[52px] items-center gap-2.5 rounded-2xl px-4 transition-colors ${view === v ? "text-ink" : "bg-white/55 text-muted hover:bg-white/85 hover:text-ink"}`}>
+                {view === v && <motion.span layoutId="nav" className="absolute inset-0 rounded-2xl bg-white shadow-[0_8px_22px_-14px_rgba(21,23,28,.35)]" transition={{ type: "spring", stiffness: 450, damping: 38 }} />}
+                <Icon className="relative" size={21} strokeWidth={1.8} />
+                {view === v && <span className="relative pr-2 text-[17px]">{T.t(v)}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="flex items-center justify-end gap-3.5">
+            <div className="flex rounded-2xl bg-white/55 p-1">
+              {(["ru", "kz"] as Lang[]).map((l) => (
+                <button key={l} onClick={() => setLang(l)}
+                  className={`rounded-xl px-3.5 py-1.5 text-[14px] font-medium transition-colors ${lang === l ? "bg-white text-ink" : "text-muted hover:text-ink"}`}>{l.toUpperCase()}</button>
+              ))}
+            </div>
+            <span className="grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white"><Pickaxe size={22} strokeWidth={1.7} /></span>
+            <div className="leading-tight">
+              <div className="text-[17px] font-medium">{T.t("dispatcher")}</div>
+              <div className="text-[14px] text-muted">{shift ? `${T.t("shift")} ${shiftLabel(shift)}` : ""}</div>
+            </div>
+          </div>
+        </header>
+
+        {error ? (
+          <div className="py-32 text-center text-muted">{T.t("error")}</div>
+        ) : !meta || !stops || !trips || !shift ? (
+          <div className="py-32 text-center text-muted">{T.t("loading")}</div>
+        ) : view === "stops" ? (
+          <StopsView meta={meta} stops={stops} shift={shift} onShift={(s) => { setStops(null); setShift(s); }} />
+        ) : (
+          <TripsView meta={meta} trips={trips} />
+        )}
+      </div>
+    </I18n.Provider>
+  );
+}

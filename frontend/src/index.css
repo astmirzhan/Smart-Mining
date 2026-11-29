@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
+  body { @apply text-ink font-sans; }
+  :focus-visible { outline: 2px solid #7B5BE4; outline-offset: 2px; border-radius: 12px; }
+}
+
+@layer components {
+  .card { @apply bg-white rounded-card shadow-card p-6; }
+  .h-card { @apply text-[20px] font-[450] tracking-[-0.01em] text-ink; }
+  .scroll-none { scrollbar-width: none; }
+  .scroll-none::-webkit-scrollbar { display: none; }
+}
+
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 99px; background: linear-gradient(90deg, #A285F4 var(--p), #EEEEF3 var(--p)); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid #7B5BE4; box-shadow: 0 2px 8px rgba(21,23,28,.18); cursor: grab; }
+input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid #7B5BE4; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

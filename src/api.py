@@ -1,0 +1,112 @@
+"""FastAPI backend for the dispatcher demo.
+
+Serves model outputs as JSON and the built React app (frontend/dist).
+Run: make demo   ->  http://localhost:8501
+"""
+from functools import lru_cache
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import config, export_demo, i18n, modeling, trip_linear, train_trips
+
+DIST = config.ROOT / "frontend" / "dist"
+
+app = FastAPI(title="Smart Mining API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+
+@lru_cache(maxsize=1)
+def _stops() -> list[dict]:
+    return export_demo.stops_payload()
+
+
+@lru_cache(maxsize=1)
+def _trips():
+    rows, model = export_demo.trips_payload()
+    return rows, model
+
+
+@lru_cache(maxsize=1)
+def _trip_art():
+    return modeling.load("trips")
+
+
+class Trip(BaseModel):
+    model: str
+    pay: float = Field(ge=0)
+    dist: float = Field(gt=0)
+    grade: float
+    surf: str
+    weather: str
+    ql: int = Field(ge=0)
+    qu: int = Field(ge=0)
+    sh: int = Field(ge=0, le=11)
+
+
+@app.get("/api/meta")
+def meta():
+    rows, model = _trips()
+    shifts = sorted({s["shift"] for s in _stops()}, reverse=True)
+    return {
+        "classes": config.CLASSES,
+        "i18n": {"causes": i18n.CAUSES, "values": i18n.VALUES},
+        "metrics": export_demo.metrics_payload(),
+        "shifts": shifts,
+        "trip_options": {
+            "models": model["spec"]["models"],
+            "weathers": ["clear", *model["spec"]["weathers"]],
+            "surfaces": sorted({r["surf"] for r in rows}),
+        },
+    }
+
+
+@app.get("/api/stops")
+def stops(shift: str):
+    rows = [s for s in _stops() if s["shift"] == shift]
+    if not rows:
+        raise HTTPException(404, f"no stops for shift {shift}")
+    return rows
+
+
+@app.get("/api/trips")
+def trips(limit: int = 200):
+    rows, _ = _trips()
+    return rows[:limit]
+
+
+@app.post("/api/forecast")
+def forecast(t: Trip):
+    """Cycle forecast in minutes with per-factor minutes relative to an average trip."""
+    art = _trip_art()
+    import pandas as pd
+
+    df = pd.DataFrame([{
+        "truck_model": t.model, "payload_t": t.pay, "distance_km": t.dist, "grade_pct": t.grade,
+        "road_surface": t.surf, "weather": t.weather, "queue_load": t.ql, "queue_unload": t.qu, "shift_hour": t.sh,
+    }])
+    X = trip_linear.design(df, art["spec"])[art["features"]]
+    x = X.iloc[0].to_numpy(float)
+    coef = art["model"].coef_
+    mean = [art["mean"][c] for c in art["features"]]
+    raw = float(art["model"].intercept_ + x @ coef)
+    base = float(art["model"].intercept_ + sum(c * m for c, m in zip(coef, mean)))
+    groups: dict[str, float] = {}
+    for name, c, v, m in zip(art["features"], coef, x, mean):
+        g = trip_linear.group_of(name)
+        if g:
+            groups[g] = groups.get(g, 0.0) + float(c * (v - m))
+    factors = sorted(groups.items(), key=lambda kv: -abs(kv[1]))
+    return {"minutes": max(raw, train_trips.MIN_MINUTES), "base": base, "factors": factors}
+
+
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        target = DIST / path
+        if path and target.is_file():
+            return FileResponse(target)
+        return FileResponse(DIST / "index.html")
