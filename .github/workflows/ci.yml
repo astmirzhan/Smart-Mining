@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pipeline:
+    name: ML pipeline (synthetic data)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Generate synthetic data with the hackathon schema
+        run: python scripts/make_sample_data.py
+      - name: Train both models
+        env: { DATA_DIR: data/sample, SUBMISSION_DIR: ci-submission }
+        run: |
+          python -m src.train_stops
+          python -m src.train_trips
+      - name: Predict and check the files
+        env: { DATA_DIR: data/sample, SUBMISSION_DIR: ci-submission }
+        run: |
+          python -m src.predict
+          test "$(wc -l < ci-submission/predictions_stops.csv)" -eq 3001
+          test "$(wc -l < ci-submission/predictions_trips.csv)" -eq 6001
+      - name: API smoke test
+        run: python -c "from src.api import app; print([r.path for r in app.routes if r.path.startswith('/api')])"
+
+  frontend:
+    name: Frontend (type check + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
