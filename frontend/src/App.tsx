@@ -41,20 +41,20 @@ export default function App() {
 
   return (
     <I18n.Provider value={T}>
-      <div className="mx-auto my-6 max-w-[1480px] overflow-hidden rounded-[34px] bg-frame px-7 pb-7 pt-6 shadow-[0_30px_80px_-40px_rgba(21,23,28,.35)]"
+      <div className="mx-auto min-h-screen max-w-[1480px] overflow-hidden bg-frame px-4 pb-6 pt-4 sm:my-6 sm:min-h-0 sm:w-[calc(100%-32px)] sm:rounded-[34px] sm:px-7 sm:pb-7 sm:pt-6 sm:shadow-[0_30px_80px_-40px_rgba(21,23,28,.35)]"
         style={{ background: "radial-gradient(1100px 520px at 50% 24%, #F8F8FA 0%, #EDEEF1 70%)" }}>
-        <header className="mb-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <div className="flex items-center gap-3 text-[26px] font-semibold tracking-[-0.03em]">
+        <header className="mb-5 grid grid-cols-[1fr_auto] items-center gap-3 sm:mb-6 lg:grid-cols-[1fr_auto_1fr] lg:gap-4">
+          <div className="flex items-center gap-2.5 text-[21px] font-semibold tracking-[-0.03em] sm:gap-3 sm:text-[26px]">
             <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden><rect x="3" y="3" width="32" height="32" rx="11" fill="none" stroke="#15171C" strokeWidth="4.5" /><path d="M12 25 L19 13 L26 25 Z" fill="#A285F4" /></svg>
             Smart Mining.
           </div>
-          <nav className="flex gap-2.5">
+          <nav className="order-last col-span-2 flex gap-2.5 lg:order-none lg:col-span-1">
             {nav.map(({ v, icon: Icon }) => (
               <button key={v} onClick={() => setView(v)} aria-label={T.t(v)} title={T.t(v)}
-                className={`relative flex h-[52px] items-center gap-2.5 rounded-2xl px-4 transition-colors ${view === v ? "text-ink" : "bg-white/55 text-muted hover:bg-white/85 hover:text-ink"}`}>
+                className={`relative flex h-[48px] flex-1 items-center justify-center gap-2.5 rounded-2xl px-4 transition-colors sm:h-[52px] lg:flex-none ${view === v ? "text-ink" : "bg-white/55 text-muted hover:bg-white/85 hover:text-ink"}`}>
                 {view === v && <motion.span layoutId="nav" className="absolute inset-0 rounded-2xl bg-white shadow-[0_8px_22px_-14px_rgba(21,23,28,.35)]" transition={{ type: "spring", stiffness: 450, damping: 38 }} />}
                 <Icon className="relative" size={21} strokeWidth={1.8} />
-                {view === v && <span className="relative pr-2 text-[17px]">{T.t(v)}</span>}
+                <span className={`relative pr-1 text-[16px] sm:text-[17px] ${view === v ? "" : "lg:hidden"}`}>{T.t(v)}</span>
               </button>
             ))}
           </nav>
@@ -65,8 +65,8 @@ export default function App() {
                   className={`rounded-xl px-3.5 py-1.5 text-[14px] font-medium transition-colors ${lang === l ? "bg-white text-ink" : "text-muted hover:text-ink"}`}>{l.toUpperCase()}</button>
               ))}
             </div>
-            <span className="grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white"><Pickaxe size={22} strokeWidth={1.7} /></span>
-            <div className="leading-tight">
+            <span className="hidden h-[52px] w-[52px] place-items-center rounded-2xl bg-white md:grid"><Pickaxe size={22} strokeWidth={1.7} /></span>
+            <div className="hidden leading-tight md:block">
               <div className="text-[17px] font-medium">{T.t("dispatcher")}</div>
               <div className="text-[14px] text-muted">{shift ? `${T.t("shift")} ${shiftLabel(shift)}` : ""}</div>
             </div>

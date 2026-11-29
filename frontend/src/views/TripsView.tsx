@@ -78,7 +78,7 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
 
   return (
     <div className="space-y-4">
-      <section className="grid min-h-[520px] grid-cols-1 gap-4 xl:grid-cols-[372px_minmax(0,1fr)]">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] xl:min-h-[520px]">
         <div className="relative z-10 flex flex-col">
           <Card className="flex-1">
             <h2 className="h-card">{T.t("params")}</h2>
@@ -87,7 +87,7 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
                 options={[{ value: "list", label: T.t("fromList") }, { value: "whatif", label: T.t("whatIf") }]} />
             </div>
             {mode === "list" ? (
-              <div className="scroll-none mt-4 max-h-[400px] space-y-1.5 overflow-y-auto">
+              <div className="scroll-none mt-4 max-h-[260px] space-y-1.5 overflow-y-auto lg:max-h-[520px]">
                 {trips.slice(0, 80).map((x) => (
                   <button key={x.id} onClick={() => setTripId(x.id)}
                     className={`block w-full rounded-xl px-4 py-2.5 text-left transition-colors ${x.id === trip.id ? "bg-violet-soft" : "bg-[#FAFAFB] hover:bg-[#F4F4F7]"}`}>
@@ -113,36 +113,36 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
             <Card className="relative overflow-hidden !bg-lime text-center">
               <svg className="absolute inset-x-0 top-0 h-[70px] w-full" viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden>
                 <path d="M0 0h200v36c-32 20-62-14-102 4S30 56 0 38z" fill="#fff" fillOpacity=".45" />
               </svg>
               <Timer className="relative mx-auto mt-6" size={36} strokeWidth={1.6} />
               <motion.div key={fc?.minutes.toFixed(1)} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }}
-                className="relative mt-5 text-[40px] font-medium leading-none tracking-[-0.03em]">{fc ? T.fmt(fc.minutes) : "—"}</motion.div>
+                className="relative mt-5 text-[32px] font-medium leading-none sm:text-[40px] tracking-[-0.03em]">{fc ? T.fmt(fc.minutes) : "—"}</motion.div>
               <div className="relative mt-2 text-[14px] text-lime-deep">{T.t("forecast")}, {T.t("min")}</div>
             </Card>
             <Card>
               <div className="flex items-center justify-between"><h2 className="h-card">{T.t("typical")}</h2><GaugeIcon size={20} className="text-muted" /></div>
-              <div className="mt-5 text-[52px] font-medium leading-none tracking-[-0.04em]">{fc ? T.fmt(fc.base) : "—"} <span className="text-[18px] text-muted">{T.t("min")}</span></div>
+              <div className="mt-5 text-[38px] font-medium leading-none tracking-[-0.04em] sm:text-[52px]">{fc ? T.fmt(fc.base) : "—"} <span className="text-[18px] text-muted">{T.t("min")}</span></div>
               <span className={`mt-4 inline-flex rounded-[10px] px-3 py-1 text-[14px] font-medium ${delta >= 0 ? "bg-violet-soft text-violet-deep" : "bg-[#E3F5DC] text-lime-deep"}`}>
                 {delta >= 0 ? "+" : "−"}{T.fmt(Math.abs(delta), 1)} {T.t("min")} {T.t("vsTypical")}
               </span>
             </Card>
-            <Card>
+            <Card className="col-span-2 md:col-span-1">
               <h2 className="h-card">{T.t("mae")}</h2>
-              <div className="mt-5 text-[52px] font-medium leading-none tracking-[-0.04em]">{T.fmt(meta.metrics.mae, 2)} <span className="text-[18px] text-muted">{T.t("min")}</span></div>
+              <div className="mt-5 text-[38px] font-medium leading-none tracking-[-0.04em] sm:text-[52px]">{T.fmt(meta.metrics.mae, 2)} <span className="text-[18px] text-muted">{T.t("min")}</span></div>
               <div className="mt-4 text-[14px] text-muted">{T.t("maeUnit")}, baseline {T.fmt(meta.metrics.mae_base, 2)}</div>
             </Card>
           </div>
-          <div className="grid flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          <div className="grid flex-1 grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <Card>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="h-card">{T.t("build")}</h2>
                 <span className="text-[13px] text-muted">{trip.model}, {T.fmt(trip.pay)} т, {T.fmt(trip.dist, 1)} км</span>
               </div>
-          <div className="mt-4 h-[360px]">
+          <div className="scroll-none -mx-2 mt-4 overflow-x-auto px-2"><div className="h-[300px] min-w-[620px] sm:h-[360px]">
             <ResponsiveContainer>
               <BarChart data={waterfall} margin={{ top: 28, right: 8, left: 0, bottom: 8 }} barCategoryGap="22%">
                 <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} height={48}
@@ -155,7 +155,7 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
                 </RBar>
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </div></div>
             </Card>
             <Card className="flex-1">
               <div className="flex items-center justify-between"><h2 className="h-card">{T.t("factors")}</h2><Pill color="#F5C163">{cap(T.value(trip.weather))}</Pill></div>

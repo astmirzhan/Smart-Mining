@@ -61,15 +61,15 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
 
   return (
     <div className="space-y-4">
-      <section className="grid min-h-[540px] grid-cols-1 gap-4 xl:grid-cols-[372px_minmax(0,1fr)_456px]">
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:min-h-[540px] xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)_minmax(340px,420px)]">
         {/* left column */}
         <div className="relative z-10 flex flex-col gap-4">
           <Card>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[28px] font-medium tracking-[-0.02em]">#{sel.id}</span>
-              <Pill color={color}>{T.cause(sel.cause)}</Pill>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <span className="text-[24px] font-medium tracking-[-0.02em] sm:text-[28px]">#{sel.id}</span>
+              <Pill color={color}>{cap(T.cause(sel.cause))}</Pill>
             </div>
-            <div className="mt-5 flex justify-between text-[16px]">
+            <div className="mt-5 flex justify-between gap-2 text-[15px] sm:text-[16px]">
               <span>{T.fmt(sel.dur)} {T.t("min")}</span>
               <span>{sel.t.slice(11)}</span>
               <span>{sel.truck}</span>
@@ -126,7 +126,7 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
         </div>
 
         {/* center: idle by hour */}
-        <div className="relative z-10 flex flex-col">
+        <div className="relative z-10 flex flex-col md:order-last md:col-span-2 xl:order-none xl:col-span-1">
           <Card className="flex flex-1 flex-col">
             <div className="flex items-center justify-between gap-3">
               <h2 className="h-card">{T.t("hours")}</h2>
@@ -136,10 +136,10 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
               </select>
             </div>
             <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-[30px] font-medium tracking-[-0.03em]">{T.fmt(peak.m)} <span className="text-[16px] text-muted">{T.t("min")}</span></span>
+              <span className="text-[26px] font-medium tracking-[-0.03em] sm:text-[30px]">{T.fmt(peak.m)} <span className="text-[16px] text-muted">{T.t("min")}</span></span>
               <span className="font-medium text-violet-deep">{T.t("peak")}: {T.hour(peak.h)}</span>
             </div>
-            <div className="mt-4 min-h-[300px] flex-1">
+            <div className="mt-4 h-[240px] sm:h-[280px] xl:h-auto xl:min-h-[300px] xl:flex-1">
               <ResponsiveContainer>
                 <AreaChart data={hours} margin={{ top: 12, right: 8, left: 8, bottom: 0 }}>
                   <defs>
@@ -162,18 +162,18 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
 
         {/* right column */}
         <div className="relative z-10 flex flex-col gap-4">
-          <div className="grid grid-cols-[188px_1fr] gap-4">
+          <div className="grid grid-cols-2 gap-4 2xl:grid-cols-[188px_1fr]">
             <Card className="relative overflow-hidden !bg-lime text-center">
               <svg className="absolute inset-x-0 top-0 h-[70px] w-full" viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden>
                 <path d="M0 0h200v36c-32 20-62-14-102 4S30 56 0 38z" fill="#fff" fillOpacity=".45" />
               </svg>
               <Clock3 className="relative mx-auto mt-6" size={36} strokeWidth={1.6} />
-              <div className="relative mt-5 text-[34px] font-medium leading-none tracking-[-0.03em]">{T.fmt(idle)}</div>
+              <div className="relative mt-5 text-[28px] font-medium leading-none tracking-[-0.03em] sm:text-[34px]">{T.fmt(idle)}</div>
               <div className="relative mt-2 text-[14px] text-lime-deep">{T.t("idle")}</div>
             </Card>
             <Card>
               <h2 className="h-card">{T.t("confidence")}</h2>
-              <p className="mt-1 text-[13px] text-muted">{T.t("confidenceHint")}</p>
+              <p className="mt-1 hidden text-[13px] text-muted sm:block">{T.t("confidenceHint")}</p>
               <div className="mx-auto mt-2 max-w-[230px]"><Gauge value={sel.conf} /></div>
             </Card>
           </div>
@@ -205,18 +205,18 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
       </section>
 
       {/* truck strip */}
-      <section className="scroll-none -mx-7 flex gap-3 overflow-x-auto px-7 pb-2 pt-1" aria-label={T.t("colTruck")}>
+      <section className="scroll-none flex snap-x gap-3 overflow-x-auto rounded-[20px] pb-2 pt-1" aria-label={T.t("colTruck")}>
         {trucks.slice(0, 14).map((x) => {
           const on = (truck ?? sel.truck) === x.id;
           return (
             <button key={x.id} onClick={() => { setTruck(truck === x.id ? null : x.id); setSelId(null); }}
-              className={`flex h-[104px] flex-none basis-[270px] items-center justify-between rounded-[20px] pl-6 pr-6 text-left transition-all ${on ? "bg-white text-ink shadow-lift" : "bg-white/50 text-muted hover:bg-white/80"}`}>
+              className={`flex h-[96px] flex-none basis-[230px] snap-start items-center justify-between gap-3 rounded-[20px] px-5 text-left transition-all sm:h-[104px] sm:basis-[260px] ${on ? "bg-white text-ink shadow-lift" : "bg-white/50 text-muted hover:bg-white/80"}`}>
               <div>
-                <div className="whitespace-nowrap text-[19px] font-medium tracking-[-0.01em]">#{x.id}</div>
-                <div className="mt-1 max-w-[140px] truncate text-[14px]">{cap(T.cause(x.main))}</div>
+                <div className="whitespace-nowrap text-[17px] font-medium tracking-[-0.01em] sm:text-[19px]">#{x.id}</div>
+                <div className="mt-1 max-w-[120px] truncate text-[14px]">{cap(T.cause(x.main))}</div>
                 <div className="text-[14px]">{T.fmt(x.minutes)} {T.t("min")}</div>
               </div>
-              <div className={`flex h-2.5 w-[84px] flex-none gap-[2px] overflow-hidden rounded-full ${on ? "" : "opacity-60"}`}>
+              <div className={`flex h-2.5 w-[64px] flex-none gap-[2px] sm:w-[76px] overflow-hidden rounded-full ${on ? "" : "opacity-60"}`}>
                 {Object.entries(x.causes).sort((p, q) => q[1] - p[1]).map(([c, v]) => (
                   <span key={c} title={`${T.cause(c)}: ${T.fmt(v)} ${T.t("min")}`} style={{ flex: v, background: COLORS[c] }} />
                 ))}
@@ -232,22 +232,30 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="h-card flex items-center gap-3">{T.t("stops")}
               <span className="rounded-[9px] border border-line px-2.5 py-0.5 text-[14px] font-medium">{table.length}</span></h2>
+            <div className="w-full min-w-0 md:w-auto">
             <Segmented label="groups" value={group} onChange={(g) => { setGroup(g); setSelId(null); }}
               options={["all", ...GROUPS.map((g) => g.key)].map((k) => ({
                 value: k, label: <>{T.t(k as "all")} <b className="ml-1 font-medium">{groupCount(k)}</b></>,
               }))} />
+            </div>
           </div>
-          <div className="mt-5 grid grid-cols-[1fr_1fr_1.3fr_.8fr_.5fr_1.6fr] gap-3 px-5 text-[13.5px] text-muted">
+          <div className="mt-5 hidden grid-cols-[1fr_1fr_1.3fr_.8fr_.5fr_1.6fr] gap-3 px-5 text-[13.5px] text-muted md:grid">
             <span>{T.t("colId")}</span><span>{T.t("colTruck")}</span><span>{T.t("colPlace")}</span><span>{T.t("colTime")}</span>
             <span className="text-right">{T.t("colMin")}</span><span className="text-right">{T.t("colCause")}</span>
           </div>
-          <div className="scroll-none mt-2 max-h-[352px] space-y-2 overflow-y-auto p-0.5">
+          <div className="scroll-none mt-4 max-h-[420px] space-y-2 overflow-y-auto p-0.5 md:mt-2 md:max-h-[352px]">
             {table.slice(0, 60).map((s) => (
               <motion.button layout="position" key={s.id} onClick={() => setSelId(s.id)}
-                className={`grid h-[64px] w-full grid-cols-[1fr_1fr_1.3fr_.8fr_.5fr_1.6fr] items-center gap-3 rounded-2xl border px-5 text-left text-[15px] transition-colors ${s.id === sel.id ? "border-violet bg-white shadow-[0_10px_24px_-18px_rgba(123,91,228,.7)]" : "border-[#F1F1F4] bg-[#FAFAFB] hover:bg-[#F4F4F7]"}`}>
-                <span>{s.id}</span><span>{s.truck}</span><span>{cap(T.value(s.loc))}</span><span>{s.t.slice(11)}</span>
-                <span className="text-right">{T.fmt(s.dur)}</span>
-                <span className="text-right"><Pill color={COLORS[s.cause]}>{cap(T.cause(s.cause))}</Pill></span>
+                className={`w-full rounded-2xl border px-4 py-3 text-left text-[15px] transition-colors md:grid md:h-[64px] md:grid-cols-[1fr_1fr_1.3fr_.8fr_.5fr_1.6fr] md:items-center md:gap-3 md:px-5 md:py-0 ${s.id === sel.id ? "border-violet bg-white shadow-[0_10px_24px_-18px_rgba(123,91,228,.7)]" : "border-[#F1F1F4] bg-[#FAFAFB] hover:bg-[#F4F4F7]"}`}>
+                <span className="flex items-center justify-between gap-2 md:contents">
+                  <span className="font-medium md:font-normal">{s.id}</span>
+                  <span className="md:hidden"><Pill color={COLORS[s.cause]}>{cap(T.cause(s.cause))}</Pill></span>
+                </span>
+                <span className="mt-1 block text-[13.5px] text-muted md:hidden">{s.truck}, {cap(T.value(s.loc))}, {s.t.slice(11)}, {T.fmt(s.dur)} {T.t("min")}</span>
+                <span className="hidden md:block">{s.truck}</span><span className="hidden truncate md:block">{cap(T.value(s.loc))}</span>
+                <span className="hidden md:block">{s.t.slice(11)}</span>
+                <span className="hidden text-right md:block">{T.fmt(s.dur)}</span>
+                <span className="hidden text-right md:block"><Pill color={COLORS[s.cause]}>{cap(T.cause(s.cause))}</Pill></span>
               </motion.button>
             ))}
           </div>
