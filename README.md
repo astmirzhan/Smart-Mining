@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Built_for-AI_Hackathon_2026_·_Семей-15171C?style=for-the-badge&labelColor=7B5BE4" alt="Built for AI Hackathon 2026, Семей" />
-  <a href="https://github.com/astmirzhan/smart-mining/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/astmirzhan/smart-mining/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white" alt="CI status" /></a>
+  <a href="https://github.com/astmirzhan/Smart-Mining/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/astmirzhan/smart-mining/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white" alt="CI status" /></a>
   <img src="https://img.shields.io/badge/macro--F1-0.648_vs_0.631-C4EBB5?style=for-the-badge&labelColor=15171C" alt="macro-F1 0.648 vs baseline 0.631" />
   <img src="https://img.shields.io/badge/MAE-2.37_vs_2.44_min-C4EBB5?style=for-the-badge&labelColor=15171C" alt="MAE 2.37 vs baseline 2.44 min" />
 </p>
