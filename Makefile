@@ -21,7 +21,10 @@ validate:
 
 demo:
 	@test -f models/stops.joblib || $(MAKE) train
-	$(RUN) -m streamlit run app/demo.py
+	$(RUN) -m src.export_demo
+	@echo "Demo: http://localhost:8501"
+	$(RUN) -m http.server 8501 --bind 127.0.0.1 --directory app/web
+
 
 sample:
 	$(RUN) scripts/make_sample_data.py

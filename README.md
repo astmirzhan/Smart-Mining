@@ -9,7 +9,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.5-9ACD32)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.5-F7931E?logo=scikitlearn&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.40-FF4B4B?logo=streamlit&logoColor=white)
+![Web](https://img.shields.io/badge/demo-HTML%20%2B%20JS%2C%20без%20фреймворков-9B7BF2)
 ![RU | KZ](https://img.shields.io/badge/язык-RU%20%7C%20KZ-00AFCA)
 
 </div>
@@ -60,7 +60,7 @@
 ![Тоқтаулар](docs/img/stops_kz.png)
 </details>
 
-Все числа в пояснениях берутся из модели, а не из языковой модели. Демо работает локально, без внешних API. Ссылки сразу на нужный экран: `?tab=trips`, `?tab=shift`, `?lang=kz`.
+Все числа в пояснениях берутся из модели, а не из языковой модели. `make demo` выгружает предсказания и пояснения в JSON и открывает страницу локально, без внешних API. Модель рейсов перенесена в браузер (`app/web/model.js`): прогноз «что если» пересчитывается мгновенно и совпадает с Python до 0.0001 мин (`node scripts/check_web_model.mjs`). Ссылки сразу на нужный экран: `?tab=trips`, `?tab=shift`, `?lang=kz`.
 
 ## Как это работает
 
@@ -99,7 +99,8 @@ src/
   explain.py        вклады факторов -> пояснение
   i18n.py           тексты RU / KZ
   predict.py        файлы ответов
-app/demo.py         демо на Streamlit
+src/export_demo.py  выгрузка предсказаний и пояснений для демо
+app/web/            демо: HTML, CSS, JS без сборки и внешних библиотек
 submission/         итоговые предсказания
 reports/            метрики валидации
 scripts/            сравнение с baseline и эксперименты
