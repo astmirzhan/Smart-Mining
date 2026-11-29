@@ -71,12 +71,20 @@ except FileNotFoundError:
 
 head_l, head_r = st.columns([5, 1])
 with head_r:
-    lang = st.radio("lang", ["ru", "kz"], format_func=str.upper, horizontal=True, label_visibility="collapsed")
+    lang = st.radio("lang", ["ru", "kz"], index=1 if st.query_params.get("lang") == "kz" else 0,
+                    format_func=str.upper, horizontal=True, label_visibility="collapsed")
 with head_l:
     st.markdown(f"### {i18n.ui('title', lang)}")
 T = lambda k: i18n.ui(k, lang)
 
-tab_stops, tab_trips, tab_shift = st.tabs([T("tab_stops"), T("tab_trips"), T("tab_shift")])
+# ?tab=trips or ?tab=shift opens that tab first (deep links for screenshots and the video).
+_order = ["stops", "trips", "shift"]
+_first = st.query_params.get("tab", "stops")
+if _first in _order:
+    _order.remove(_first)
+    _order.insert(0, _first)
+_tabs = dict(zip(_order, st.tabs([T(f"tab_{k}") for k in _order])))
+tab_stops, tab_trips, tab_shift = _tabs["stops"], _tabs["trips"], _tabs["shift"]
 stops, stops_raw = stops_table()
 art_s, art_t = models()
 

@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 import numpy as np, pandas as pd
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from sklearn.linear_model import QuantileRegressor
 from src import data, features, modeling
 from src.train_trips import PARAMS, mae

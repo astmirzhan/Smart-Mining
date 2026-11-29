@@ -1,10 +1,10 @@
 import sys
 from pathlib import Path
 import numpy as np, pandas as pd
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src import config, data, features, modeling
 from src.train_stops import PARAMS, class_weights, macro_f1, K
-sys.argv = ["x"]; exec(open("scripts/exp_nb.py").read().split("D = disc(df)")[0])  # reuse NB helpers
+sys.argv = ["x"]; exec(open("scripts/experiments/exp_nb.py").read().split("D = disc(df)")[0])  # reuse NB helpers
 D = disc(df)
 spec = features.fit_stop_spec(df); lv = features.fit_levels(raw); X = features.finalize(raw, lv)
 core = ["duration_min", "engine_on", "queue_ahead", "speed_before", "blasting_nearby", "location_type", "weather",
