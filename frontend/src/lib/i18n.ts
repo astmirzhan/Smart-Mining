@@ -48,7 +48,7 @@ const UI = {
   forecast: ["Прогноз цикла", "Цикл болжамы"], typical: ["Обычный рейс", "Әдеттегі рейс"],
   vsTypical: ["к обычному рейсу", "әдеттегі рейсқа"], factors: ["Что влияет", "Не әсер етеді"],
   build: ["Из чего складывается прогноз", "Болжам неден құралады"], rest: ["прочее", "басқа"],
-  mae: ["Точность прогноза", "Болжам дәлдігі"], maeUnit: ["мин средняя ошибка", "мин орташа қате"],
+  mae: ["Точность прогноза", "Болжам дәлдігі"], maeUnit: ["средняя ошибка", "орташа қате"],
   loading: ["Загрузка…", "Жүктелуде…"],
   error: ["Нет связи с сервером. Запустите make demo.", "Сервермен байланыс жоқ. make demo іске қосыңыз."],
 } satisfies Record<string, [string, string]>;
@@ -81,7 +81,13 @@ export function makeT(lang: Lang, meta: Meta | null) {
       default: return g;
     }
   };
-  return { t, cause, value, fmt, hour, tripFactor, lang };
+  const SHORT: Record<string, [string, string]> = {
+    distance: ["Расстояние", "Қашықтық"], surface: ["Покрытие", "Жабын"], payload: ["Груз", "Жүк"],
+    grade: ["Уклон", "Еңіс"], queue_load: ["Погрузка", "Тиеу"], queue_unload: ["Разгрузка", "Түсіру"],
+    weather: ["Погода", "Ауа райы"], truck_model: ["Модель", "Модель"], shift_hour: ["Час смены", "Сағат"],
+  };
+  const tripShort = (g: string) => SHORT[g]?.[i] ?? g;
+  return { t, cause, value, fmt, hour, tripFactor, tripShort, lang };
 }
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

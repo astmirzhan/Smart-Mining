@@ -5,7 +5,6 @@ import { Area, AreaChart, Cell, Pie, PieChart, ReferenceDot, ReferenceLine, Resp
 import type { Meta, Stop } from "../lib/api";
 import { cap, COLORS, GROUPS, shiftLabel, useT } from "../lib/i18n";
 import { Bar, Card, Gauge, Pill, Segmented } from "../components/ui";
-import { Truck } from "../components/Truck";
 
 interface Props {
   meta: Meta;
@@ -62,7 +61,7 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
 
   return (
     <div className="space-y-4">
-      <section className="grid min-h-[540px] grid-cols-1 gap-4 xl:grid-cols-[372px_minmax(0,1fr)_520px]">
+      <section className="grid min-h-[540px] grid-cols-1 gap-4 xl:grid-cols-[372px_minmax(0,1fr)_456px]">
         {/* left column */}
         <div className="relative z-10 flex flex-col gap-4">
           <Card>
@@ -126,29 +125,9 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
           </Card>
         </div>
 
-        {/* truck */}
-        <div className="relative z-0 hidden place-items-center xl:grid">
-          <Truck k="stops" />
-        </div>
-
-        {/* right column */}
-        <div className="relative z-10 flex flex-col gap-4">
-          <div className="grid grid-cols-[188px_1fr] gap-4">
-            <Card className="relative overflow-hidden !bg-lime text-center">
-              <svg className="absolute inset-x-0 top-0 h-[70px] w-full" viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden>
-                <path d="M0 0h200v36c-32 20-62-14-102 4S30 56 0 38z" fill="#fff" fillOpacity=".45" />
-              </svg>
-              <Clock3 className="relative mx-auto mt-6" size={36} strokeWidth={1.6} />
-              <div className="relative mt-5 text-[34px] font-medium leading-none tracking-[-0.03em]">{T.fmt(idle)}</div>
-              <div className="relative mt-2 text-[14px] text-lime-deep">{T.t("idle")}</div>
-            </Card>
-            <Card>
-              <h2 className="h-card">{T.t("confidence")}</h2>
-              <p className="mt-1 text-[13px] text-muted">{T.t("confidenceHint")}</p>
-              <div className="mx-auto mt-2 max-w-[230px]"><Gauge value={sel.conf} /></div>
-            </Card>
-          </div>
-          <Card className="flex-1">
+        {/* center: idle by hour */}
+        <div className="relative z-10 flex flex-col">
+          <Card className="flex flex-1 flex-col">
             <div className="flex items-center justify-between gap-3">
               <h2 className="h-card">{T.t("hours")}</h2>
               <select value={shift} onChange={(e) => { onShift(e.target.value); setSelId(null); setTruck(null); }}
@@ -160,7 +139,7 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
               <span className="text-[30px] font-medium tracking-[-0.03em]">{T.fmt(peak.m)} <span className="text-[16px] text-muted">{T.t("min")}</span></span>
               <span className="font-medium text-violet-deep">{T.t("peak")}: {T.hour(peak.h)}</span>
             </div>
-            <div className="mt-2 h-[190px]">
+            <div className="mt-4 min-h-[300px] flex-1">
               <ResponsiveContainer>
                 <AreaChart data={hours} margin={{ top: 12, right: 8, left: 8, bottom: 0 }}>
                   <defs>
@@ -180,31 +159,27 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
             </div>
           </Card>
         </div>
-      </section>
 
-      {/* truck strip */}
-      <section className="scroll-none -mx-7 flex gap-3 overflow-x-auto px-7 pb-2 pt-1" aria-label={T.t("colTruck")}>
-        {trucks.slice(0, 14).map((x) => {
-          const on = (truck ?? sel.truck) === x.id;
-          return (
-            <button key={x.id} onClick={() => { setTruck(truck === x.id ? null : x.id); setSelId(null); }}
-              className={`flex h-[104px] flex-none basis-[300px] items-center justify-between rounded-[20px] pl-6 pr-3 text-left transition-all ${on ? "bg-white text-ink shadow-lift" : "bg-white/50 text-muted hover:bg-white/80"}`}>
-              <div>
-                <div className="whitespace-nowrap text-[19px] font-medium tracking-[-0.01em]">#{x.id}</div>
-                <div className="mt-1 whitespace-nowrap text-[14px]">{cap(T.cause(x.main))}</div>
-                <div className="text-[14px]">{T.fmt(x.minutes)} {T.t("min")}</div>
-              </div>
-              <div className={on ? "" : "opacity-70 grayscale"}><Truck size="mini" k={x.id} /></div>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* bottom */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
-        <Card>
+        {/* right column */}
+        <div className="relative z-10 flex flex-col gap-4">
+          <div className="grid grid-cols-[188px_1fr] gap-4">
+            <Card className="relative overflow-hidden !bg-lime text-center">
+              <svg className="absolute inset-x-0 top-0 h-[70px] w-full" viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden>
+                <path d="M0 0h200v36c-32 20-62-14-102 4S30 56 0 38z" fill="#fff" fillOpacity=".45" />
+              </svg>
+              <Clock3 className="relative mx-auto mt-6" size={36} strokeWidth={1.6} />
+              <div className="relative mt-5 text-[34px] font-medium leading-none tracking-[-0.03em]">{T.fmt(idle)}</div>
+              <div className="relative mt-2 text-[14px] text-lime-deep">{T.t("idle")}</div>
+            </Card>
+            <Card>
+              <h2 className="h-card">{T.t("confidence")}</h2>
+              <p className="mt-1 text-[13px] text-muted">{T.t("confidenceHint")}</p>
+              <div className="mx-auto mt-2 max-w-[230px]"><Gauge value={sel.conf} /></div>
+            </Card>
+          </div>
+        <Card className="flex-1">
           <h2 className="h-card">{T.t("causes")}</h2>
-          <div className="relative mx-auto mt-2 h-[230px] max-w-[300px]">
+          <div className="relative mx-auto mt-2 h-[220px] max-w-[280px]">
             <ResponsiveContainer>
               <PieChart>
                 <Pie data={byCause} dataKey="minutes" nameKey="cause" innerRadius={72} outerRadius={104} paddingAngle={2} cornerRadius={6} stroke="none" animationDuration={600}>
@@ -226,6 +201,33 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
           </div>
         </Card>
 
+        </div>
+      </section>
+
+      {/* truck strip */}
+      <section className="scroll-none -mx-7 flex gap-3 overflow-x-auto px-7 pb-2 pt-1" aria-label={T.t("colTruck")}>
+        {trucks.slice(0, 14).map((x) => {
+          const on = (truck ?? sel.truck) === x.id;
+          return (
+            <button key={x.id} onClick={() => { setTruck(truck === x.id ? null : x.id); setSelId(null); }}
+              className={`flex h-[104px] flex-none basis-[270px] items-center justify-between rounded-[20px] pl-6 pr-6 text-left transition-all ${on ? "bg-white text-ink shadow-lift" : "bg-white/50 text-muted hover:bg-white/80"}`}>
+              <div>
+                <div className="whitespace-nowrap text-[19px] font-medium tracking-[-0.01em]">#{x.id}</div>
+                <div className="mt-1 max-w-[140px] truncate text-[14px]">{cap(T.cause(x.main))}</div>
+                <div className="text-[14px]">{T.fmt(x.minutes)} {T.t("min")}</div>
+              </div>
+              <div className={`flex h-2.5 w-[84px] flex-none gap-[2px] overflow-hidden rounded-full ${on ? "" : "opacity-60"}`}>
+                {Object.entries(x.causes).sort((p, q) => q[1] - p[1]).map(([c, v]) => (
+                  <span key={c} title={`${T.cause(c)}: ${T.fmt(v)} ${T.t("min")}`} style={{ flex: v, background: COLORS[c] }} />
+                ))}
+              </div>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* stops table */}
+      <section>
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="h-card flex items-center gap-3">{T.t("stops")}

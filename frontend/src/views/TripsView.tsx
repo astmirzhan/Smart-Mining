@@ -5,7 +5,6 @@ import { Bar as RBar, BarChart, Cell, LabelList, ResponsiveContainer, XAxis, YAx
 import { api, type Forecast, type Meta, type Trip } from "../lib/api";
 import { cap, useT } from "../lib/i18n";
 import { Bar, Card, Pill, Segmented } from "../components/ui";
-import { Truck } from "../components/Truck";
 
 const RANGES: Record<"pay" | "dist" | "grade" | "ql" | "qu" | "sh", [number, number, number]> = {
   pay: [30, 250, 1], dist: [2, 7, 0.1], grade: [0, 10, 0.1], ql: [0, 6, 1], qu: [0, 6, 1], sh: [0, 11, 1],
@@ -33,10 +32,10 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
     if (!fc) return [];
     const rest = fc.minutes - fc.base - shown.reduce((s, [, v]) => s + v, 0);
     const steps: { name: string; v: number; kind: "abs" | "rel" | "tot" }[] = [
-      { name: T.t("typical"), v: fc.base, kind: "abs" },
-      ...shown.map(([g, v]) => ({ name: T.tripFactor(g, trip), v, kind: "rel" as const })),
+      { name: T.lang === "ru" ? "Обычный" : "Әдеттегі", v: fc.base, kind: "abs" },
+      ...shown.map(([g, v]) => ({ name: T.tripShort(g), v, kind: "rel" as const })),
       ...(Math.abs(rest) >= 0.1 ? [{ name: T.t("rest"), v: rest, kind: "rel" as const }] : []),
-      { name: T.t("forecast"), v: fc.minutes, kind: "tot" },
+      { name: T.lang === "ru" ? "Прогноз" : "Болжам", v: fc.minutes, kind: "tot" },
     ];
     let run = 0;
     return steps.map((s) => {
@@ -79,7 +78,7 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
 
   return (
     <div className="space-y-4">
-      <section className="grid min-h-[520px] grid-cols-1 gap-4 xl:grid-cols-[372px_minmax(0,1fr)_520px]">
+      <section className="grid min-h-[520px] grid-cols-1 gap-4 xl:grid-cols-[372px_minmax(0,1fr)]">
         <div className="relative z-10 flex flex-col">
           <Card className="flex-1">
             <h2 className="h-card">{T.t("params")}</h2>
@@ -113,15 +112,8 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
           </Card>
         </div>
 
-        <div className="relative z-0 hidden place-items-center xl:grid">
-          <Truck k="trips" />
-          <div className="absolute bottom-6 left-0 right-[-12%] text-center text-[14px] text-muted">
-            {trip.model}, {T.fmt(trip.pay)} т, {T.fmt(trip.dist, 1)} км, {T.value(trip.surf)}
-          </div>
-        </div>
-
-        <div className="relative z-10 flex flex-col gap-4">
-          <div className="grid grid-cols-[188px_1fr] gap-4">
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Card className="relative overflow-hidden !bg-lime text-center">
               <svg className="absolute inset-x-0 top-0 h-[70px] w-full" viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden>
                 <path d="M0 0h200v36c-32 20-62-14-102 4S30 56 0 38z" fill="#fff" fillOpacity=".45" />
@@ -138,42 +130,48 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
                 {delta >= 0 ? "+" : "−"}{T.fmt(Math.abs(delta), 1)} {T.t("min")} {T.t("vsTypical")}
               </span>
             </Card>
+            <Card>
+              <h2 className="h-card">{T.t("mae")}</h2>
+              <div className="mt-5 text-[52px] font-medium leading-none tracking-[-0.04em]">{T.fmt(meta.metrics.mae, 2)} <span className="text-[18px] text-muted">{T.t("min")}</span></div>
+              <div className="mt-4 text-[14px] text-muted">{T.t("maeUnit")}, baseline {T.fmt(meta.metrics.mae_base, 2)}</div>
+            </Card>
           </div>
-          <Card className="flex-1">
-            <div className="flex items-center justify-between"><h2 className="h-card">{T.t("factors")}</h2><Pill color="#F5C163">{cap(T.value(trip.weather))}</Pill></div>
-            <div className="mt-4 space-y-3.5">
-              {shown.map(([g, v]) => (
-                <div key={g}>
-                  <div className="flex justify-between text-[14.5px]"><span>{T.tripFactor(g, trip)}</span>
-                    <span className="text-muted">{v >= 0 ? "+" : "−"}{T.fmt(Math.abs(v), 1)} {T.t("min")}</span></div>
-                  <Bar className="mt-1.5 h-[5px]" value={Math.abs(v) / top} color={v >= 0 ? "#A285F4" : "#86CC75"} />
-                </div>
-              ))}
-            </div>
-          </Card>
+          <div className="grid flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <Card>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="h-card">{T.t("build")}</h2>
+                <span className="text-[13px] text-muted">{trip.model}, {T.fmt(trip.pay)} т, {T.fmt(trip.dist, 1)} км</span>
+              </div>
+          <div className="mt-4 h-[360px]">
+            <ResponsiveContainer>
+              <BarChart data={waterfall} margin={{ top: 28, right: 8, left: 0, bottom: 8 }} barCategoryGap="22%">
+                <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} height={48}
+                  tick={({ x, y, payload }) => <WrapTick x={x} y={y} text={String(payload.value)} />} />
+                <YAxis hide allowDataOverflow domain={[floor, (max: number) => max * 1.06]} />
+                <RBar dataKey="low" stackId="w" fill="transparent" isAnimationActive={false} />
+                <RBar dataKey="size" stackId="w" radius={[8, 8, 8, 8]} animationDuration={500}>
+                  {waterfall.map((d) => <Cell key={d.name} fill={d.kind === "rel" ? (d.v >= 0 ? "#A285F4" : "#86CC75") : "#15171C"} />)}
+                  <LabelList dataKey="label" position="top" style={{ fill: "#15171C", fontSize: 13, fontWeight: 500 }} />
+                </RBar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+            </Card>
+            <Card className="flex-1">
+              <div className="flex items-center justify-between"><h2 className="h-card">{T.t("factors")}</h2><Pill color="#F5C163">{cap(T.value(trip.weather))}</Pill></div>
+              <div className="mt-4 space-y-3.5">
+                {shown.map(([g, v]) => (
+                  <div key={g}>
+                    <div className="flex justify-between text-[14.5px]"><span>{T.tripFactor(g, trip)}</span>
+                      <span className="text-muted">{v >= 0 ? "+" : "−"}{T.fmt(Math.abs(v), 1)} {T.t("min")}</span></div>
+                    <Bar className="mt-1.5 h-[5px]" value={Math.abs(v) / top} color={v >= 0 ? "#A285F4" : "#86CC75"} />
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
         </div>
       </section>
-
-      <Card>
-        <div className="flex items-center justify-between">
-          <h2 className="h-card">{T.t("build")}</h2>
-          <span className="text-[13px] text-muted">{T.t("mae")}: {T.fmt(meta.metrics.mae, 2)} {T.t("maeUnit")} (baseline {T.fmt(meta.metrics.mae_base, 2)})</span>
-        </div>
-        <div className="mt-4 h-[300px]">
-          <ResponsiveContainer>
-            <BarChart data={waterfall} margin={{ top: 28, right: 8, left: 0, bottom: 8 }} barCategoryGap="22%">
-              <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} height={48}
-                tick={({ x, y, payload }) => <WrapTick x={x} y={y} text={String(payload.value)} />} />
-              <YAxis hide allowDataOverflow domain={[floor, (max: number) => max * 1.06]} />
-              <RBar dataKey="low" stackId="w" fill="transparent" isAnimationActive={false} />
-              <RBar dataKey="size" stackId="w" radius={[8, 8, 8, 8]} animationDuration={500}>
-                {waterfall.map((d) => <Cell key={d.name} fill={d.kind === "rel" ? (d.v >= 0 ? "#A285F4" : "#86CC75") : "#15171C"} />)}
-                <LabelList dataKey="label" position="top" style={{ fill: "#15171C", fontSize: 13, fontWeight: 500 }} />
-              </RBar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
     </div>
   );
 }
@@ -183,11 +181,11 @@ function WrapTick({ x, y, text }: { x: number; y: number; text: string }) {
   const lines: string[] = [];
   let cur = "";
   for (const w of words) {
-    if ((cur + " " + w).trim().length > 16 && cur) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim();
+    if ((cur + " " + w).trim().length > 10 && cur) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim();
   }
   lines.push(cur);
   return (
-    <text x={x} y={y + 14} textAnchor="middle" fontSize={12} fill="#5E626C">
+    <text x={x} y={y + 14} textAnchor="middle" fontSize={11.5} fill="#5E626C">
       {lines.slice(0, 3).map((l, i) => <tspan key={i} x={x} dy={i ? 14 : 0}>{l}</tspan>)}
     </text>
   );
