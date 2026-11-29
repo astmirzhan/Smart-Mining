@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from . import config, features, i18n, inference
+from . import config, features, i18n, inference, trip_linear
 
 STOP_GROUPS = {
     "duration_min": "duration", "log_duration": "duration",
@@ -33,10 +33,11 @@ TRIP_GROUPS = {
 }
 
 
-def _grouped(contrib: np.ndarray, names: list, groups: dict, known: dict) -> dict:
+def _grouped(contrib: np.ndarray, names: list, groups, known: dict) -> dict:
     out = {}
+    lookup = groups if callable(groups) else groups.get
     for value, name in zip(contrib, names):
-        g = groups.get(name)
+        g = lookup(name)
         if g is None or g not in known:
             continue
         out[g] = out.get(g, 0.0) + float(value)
@@ -86,7 +87,7 @@ def explain_trips(art, df: pd.DataFrame, lang: str, top: int = 3) -> list[dict]:
     contrib = inference.trip_contrib(art, df, X)
     out = []
     for i in range(len(df)):
-        grouped = _grouped(contrib[i, :-1], art["features"], TRIP_GROUPS, i18n.TRIP_FACTORS)
+        grouped = _grouped(contrib[i, :-1], art["features"], trip_linear.group_of, i18n.TRIP_FACTORS)
         row = df.iloc[i].to_dict()
         ranked = sorted(grouped.items(), key=lambda g: -abs(g[1]))
         ups = [g for g in ranked if g[1] >= 0.5][:top]

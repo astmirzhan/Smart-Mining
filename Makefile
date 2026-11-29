@@ -17,7 +17,7 @@ predict:
 	$(RUN) -m src.predict
 
 validate:
-	$(RUN) data/validate.py submission/predictions_stops.csv submission/predictions_trips.csv
+	$(RUN) data/validate.py submission
 
 demo:
 	@test -f models/stops.joblib || $(MAKE) train

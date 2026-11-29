@@ -19,6 +19,8 @@ CAUSES = {
 
 # Substring of a raw category value -> display name. Unknown values are shown as is.
 VALUES = [
+    ("rough", {"ru": "неровный щебень", "kz": "тегіс емес қиыршық тас"}),
+    ("compacted", {"ru": "уплотнённый щебень", "kz": "тығыздалған қиыршық тас"}),
     ("excav", {"ru": "у экскаватора", "kz": "экскаватор жанында"}),
     ("shovel", {"ru": "у экскаватора", "kz": "экскаватор жанында"}),
     ("crush", {"ru": "у дробилки", "kz": "ұсатқыш жанында"}),

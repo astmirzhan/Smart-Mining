@@ -1,0 +1,296 @@
+{
+  "stops": {
+    "rows": 15000,
+    "features": [
+      "duration_min",
+      "engine_on",
+      "queue_ahead",
+      "speed_before",
+      "blasting_nearby",
+      "location_type",
+      "weather",
+      "abs_min_to_shift_boundary",
+      "minute_of_day"
+    ],
+    "validation_order": "start_time",
+    "class_weight_power": 0.25,
+    "rounds": 459,
+    "seeds": [
+      42,
+      7,
+      2026
+    ],
+    "macro_f1_per_fold": {
+      "0.50-0.65": 0.628994753956583,
+      "0.65-0.80": 0.6599053427804554,
+      "0.80-1.00": 0.6552022602756211
+    },
+    "last_fold": {
+      "macro_f1_raw": 0.6552022602756211,
+      "macro_f1_with_multipliers": 0.6476926456031888,
+      "macro_f1_rule_baseline": 0.3407288502490488,
+      "f1_per_class": {
+        "queue_load": 0.8009,
+        "queue_unload": 0.8252,
+        "excavator_move": 0.5,
+        "breakdown": 0.5524,
+        "refuel": 0.7884,
+        "shift_change": 0.8405,
+        "weather": 0.4598,
+        "blasting": 0.7465,
+        "no_reason": 0.3831
+      },
+      "confusion_matrix": {
+        "labels": [
+          "queue_load",
+          "queue_unload",
+          "excavator_move",
+          "breakdown",
+          "refuel",
+          "shift_change",
+          "weather",
+          "blasting",
+          "no_reason"
+        ],
+        "matrix": [
+          [
+            732,
+            46,
+            61,
+            0,
+            8,
+            3,
+            12,
+            0,
+            26
+          ],
+          [
+            61,
+            510,
+            1,
+            1,
+            3,
+            1,
+            16,
+            1,
+            24
+          ],
+          [
+            83,
+            12,
+            138,
+            6,
+            9,
+            6,
+            17,
+            4,
+            13
+          ],
+          [
+            2,
+            0,
+            8,
+            79,
+            10,
+            10,
+            25,
+            7,
+            5
+          ],
+          [
+            6,
+            4,
+            6,
+            14,
+            231,
+            7,
+            14,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            9,
+            5,
+            11,
+            224,
+            6,
+            2,
+            6
+          ],
+          [
+            13,
+            14,
+            15,
+            24,
+            12,
+            14,
+            100,
+            10,
+            14
+          ],
+          [
+            1,
+            0,
+            1,
+            1,
+            0,
+            1,
+            4,
+            53,
+            1
+          ],
+          [
+            42,
+            32,
+            25,
+            10,
+            14,
+            4,
+            25,
+            2,
+            77
+          ]
+        ]
+      }
+    },
+    "multipliers": {
+      "queue_load": 1.0,
+      "queue_unload": 1.0,
+      "excavator_move": 1.0,
+      "breakdown": 1.0,
+      "refuel": 1.0,
+      "shift_change": 1.0,
+      "weather": 1.0,
+      "blasting": 1.0,
+      "no_reason": 1.0
+    },
+    "unseen_site_macro_f1": {},
+    "class_counts": {
+      "queue_load": 4315,
+      "queue_unload": 3140,
+      "excavator_move": 1512,
+      "refuel": 1475,
+      "shift_change": 1358,
+      "no_reason": 1108,
+      "weather": 1089,
+      "breakdown": 653,
+      "blasting": 350
+    }
+  },
+  "trips": {
+    "rows": 30000,
+    "model": "linear median regression (L1)",
+    "features": [
+      "distance_km",
+      "grade_pct",
+      "distance_x_grade",
+      "payload_t",
+      "payload_x_grade",
+      "payload_x_distance",
+      "payload_x_distance_x_grade",
+      "load_ratio",
+      "load_x_grade",
+      "load_x_distance",
+      "load_x_distance_x_grade",
+      "queue_load",
+      "queue_unload",
+      "queue_load_sq",
+      "queue_unload_sq",
+      "rough",
+      "rough_x_distance",
+      "weather_dust",
+      "weather_dust_x_distance",
+      "weather_dust_x_rough",
+      "weather_fog",
+      "weather_fog_x_distance",
+      "weather_fog_x_rough",
+      "weather_rain",
+      "weather_rain_x_distance",
+      "weather_rain_x_rough",
+      "model_BELAZ-75306",
+      "model_BELAZ-7547",
+      "shift_hour",
+      "shift_edge"
+    ],
+    "validation_order": "trip_id order (no timestamp column)",
+    "mae_per_fold": {
+      "linear_median": {
+        "0.50-0.65": 2.449555944503698,
+        "0.65-0.80": 2.344305149296662,
+        "0.80-1.00": 2.3238919874322015
+      },
+      "lgbm_l1": {
+        "0.50-0.65": 2.4782379083487904,
+        "0.65-0.80": 2.362824128454119,
+        "0.80-1.00": 2.3488645414126132
+      },
+      "median_by_surface_distance": {
+        "0.50-0.65": 3.4582788888888887,
+        "0.65-0.80": 3.366966666666667,
+        "0.80-1.00": 3.3136150000000004
+      }
+    },
+    "last_fold": {
+      "mae": 2.3238919874322015,
+      "mae_lgbm_l1": 2.3488645414126132,
+      "mae_median_baseline": 3.3136150000000004,
+      "mae_by_surface": {
+        "compacted_gravel": 2.3,
+        "rough_gravel": 2.408
+      },
+      "mae_by_weather": {
+        "clear": 2.242,
+        "dust": 2.333,
+        "fog": 2.62,
+        "rain": 2.578
+      }
+    },
+    "coefficients": {
+      "distance_km": 5.1721,
+      "grade_pct": 1.0117,
+      "distance_x_grade": -0.2054,
+      "payload_t": -0.0023,
+      "payload_x_grade": -0.0003,
+      "payload_x_distance": -0.0001,
+      "payload_x_distance_x_grade": 0.0,
+      "load_ratio": 5.9649,
+      "load_x_grade": -1.0489,
+      "load_x_distance": -0.8922,
+      "load_x_distance_x_grade": 0.3324,
+      "queue_load": 1.4138,
+      "queue_unload": 1.0951,
+      "queue_load_sq": -0.0029,
+      "queue_unload_sq": 0.0206,
+      "rough": -0.0022,
+      "rough_x_distance": 0.4095,
+      "weather_dust": -0.2643,
+      "weather_dust_x_distance": 0.5581,
+      "weather_dust_x_rough": 0.3543,
+      "weather_fog": -0.1181,
+      "weather_fog_x_distance": 0.5314,
+      "weather_fog_x_rough": 0.2448,
+      "weather_rain": -0.0854,
+      "weather_rain_x_distance": 0.4876,
+      "weather_rain_x_rough": 0.4177,
+      "model_BELAZ-75306": 0.3316,
+      "model_BELAZ-7547": -0.2745,
+      "shift_hour": 0.0042,
+      "shift_edge": 0.0016
+    },
+    "intercept": 3.3339216439589
+  },
+  "organisers_baseline": {
+    "macro_f1_per_fold": [
+      0.6122,
+      0.6396,
+      0.6399
+    ],
+    "mae_per_fold": [
+      2.5099,
+      2.4186,
+      2.3777
+    ]
+  }
+}

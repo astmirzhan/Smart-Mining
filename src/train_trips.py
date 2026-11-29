@@ -1,29 +1,30 @@
-"""Task B: full cycle time regression (minutes, MAE)."""
+"""Task B: full cycle time regression (minutes, MAE).
+
+Final model: linear median regression (src/trip_linear.py). LightGBM with L1 loss is
+trained on the same folds only for comparison in reports/metrics.json.
+"""
 import time
 
 import numpy as np
 import pandas as pd
 
-from . import config, data, features, modeling
+from . import config, data, features, modeling, trip_linear
 
-PARAMS = {"objective": "l1", "metric": "l1"}
+LGBM_PARAMS = {"objective": "l1", "metric": "l1", "learning_rate": 0.02, "num_leaves": 7, "min_data_in_leaf": 100}
 MIN_DIST = 0.05
-# "raw": predict minutes directly.
-# "per_km": predict minutes per km with distance as sample weight, so the L1 loss
-# on pace equals the MAE on minutes. Often generalises better to a new site.
-TARGET_MODES = ["raw", "per_km"]
+MIN_MINUTES = 0.5  # validate.py requires strictly positive predictions
 
 
 def _dist(df):
     return df["distance_km"].astype(float).clip(lower=MIN_DIST).to_numpy()
 
 
-def make_target(y, dist, mode):
-    return (y, None) if mode == "raw" else (y / dist, dist)
+def to_minutes(pred, dist=None, mode="raw"):
+    return np.clip(pred if mode == "raw" else pred * dist, MIN_MINUTES, None)
 
 
-def to_minutes(pred, dist, mode):
-    return np.clip(pred if mode == "raw" else pred * dist, 0, None)
+def mae(a, b) -> float:
+    return float(np.mean(np.abs(np.asarray(a) - np.asarray(b))))
 
 
 def median_baseline(train_df, val_df) -> np.ndarray:
@@ -36,78 +37,64 @@ def median_baseline(train_df, val_df) -> np.ndarray:
     return va.join(med, on=["s", "b"])["p"].fillna(tr["cycle_min"].median()).to_numpy()
 
 
-def mae(a, b) -> float:
-    return float(np.mean(np.abs(np.asarray(a) - np.asarray(b))))
+def fit_linear(train: pd.DataFrame):
+    spec = trip_linear.fit_spec(train)
+    X = trip_linear.design(train, spec)
+    model = trip_linear.fit(X, train["cycle_min"].to_numpy())
+    return {"kind": "linear", "model": model, "spec": spec, "features": list(X.columns),
+            "mean": X.mean().to_dict()}
 
 
 def main():
     t0 = time.time()
     df = data.load_trips("train")
     order, order_src = data.order_key(df, "trip_id")
-    spec = features.fit_trip_spec(df)
-    raw = features.trip_features(df, spec)
-    levels = features.fit_levels(raw)
-    X = features.finalize(raw, levels)
     y = df["cycle_min"].astype(float).to_numpy()
-    dist = _dist(df)
     folds = list(modeling.time_folds(order))
-    print(f"trips: {len(df)} rows, {X.shape[1]} features, folds by {order_src}")
+    print(f"trips: {len(df)} rows, folds by {order_src}")
 
-    runs = {}
-    for mode in TARGET_MODES:
-        oof = np.full(len(df), np.nan)
-        iters, scores = [], []
-        for name, tr, va in folds:
-            t_tr, w_tr = make_target(y[tr], dist[tr], mode)
-            t_va, w_va = make_target(y[va], dist[va], mode)
-            b = modeling.train_booster(PARAMS, X[tr], t_tr, w_tr, X[va], t_va, w_va, seed=config.SEEDS[0])
-            oof[va] = to_minutes(b.predict(X[va], num_iteration=b.best_iteration), dist[va], mode)
-            iters.append(b.best_iteration)
-            scores.append(mae(y[va], oof[va]))
-        runs[mode] = {"oof": oof, "iters": iters, "scores": scores}
-        print(f"  target {mode}: MAE per fold {np.round(scores, 3)}, iters {iters}")
+    lgb_spec = features.fit_trip_spec(df)
+    lgb_raw = features.trip_features(df, lgb_spec)
+    X_lgb = features.finalize(lgb_raw, features.fit_levels(lgb_raw))
 
-    mode = min(runs, key=lambda m: np.mean(runs[m]["scores"]))
-    run = runs[mode]
-    name_last, tr_last, va_last = folds[-1]
-    base_last = median_baseline(df[tr_last], df[va_last])
+    scores = {"linear_median": [], "lgbm_l1": [], "median_by_surface_distance": []}
+    oof = np.full(len(df), np.nan)
+    for name, tr, va in folds:
+        art = fit_linear(df[tr])
+        oof[va] = predict(art, df[va])
+        scores["linear_median"].append(mae(y[va], oof[va]))
+        b = modeling.train_booster(LGBM_PARAMS, X_lgb[tr], y[tr], None, X_lgb[va], y[va], None, seed=config.SEEDS[0])
+        scores["lgbm_l1"].append(mae(y[va], b.predict(X_lgb[va], num_iteration=b.best_iteration)))
+        scores["median_by_surface_distance"].append(mae(y[va], median_baseline(df[tr], df[va])))
+    for k, v in scores.items():
+        print(f"  {k:28s} MAE per fold {np.round(v, 3)} mean {np.mean(v):.4f}")
 
-    va_df = df[va_last].assign(err=np.abs(y[va_last] - run["oof"][va_last]))
-    by_surface = va_df.groupby(va_df["road_surface"].astype(str))["err"].mean().round(3).to_dict()
-    by_weather = va_df.groupby(va_df["weather"].astype(str))["err"].mean().round(3).to_dict()
-
-    site_report = {}
-    if "site" in df.columns:
-        for name, tr, va in modeling.group_folds(df["site"]):
-            t_tr, w_tr = make_target(y[tr], dist[tr], mode)
-            b = modeling.train_booster(PARAMS, X[tr], t_tr, w_tr, rounds=modeling.final_rounds(run["iters"]),
-                                       seed=config.SEEDS[0])
-            site_report[name] = mae(y[va], to_minutes(b.predict(X[va]), dist[va], mode))
-        print(f"  unseen-site check: {site_report}")
-
-    rounds = modeling.final_rounds(run["iters"])
-    t_all, w_all = make_target(y, dist, mode)
-    boosters = [modeling.train_booster(PARAMS, X, t_all, w_all, rounds=rounds, seed=s) for s in config.SEEDS]
-    modeling.save({
-        "boosters": boosters, "mode": mode, "levels": levels, "spec": spec, "features": list(X.columns),
-    }, "trips")
+    _, _, va_last = folds[-1]
+    va_df = df[va_last].assign(err=np.abs(y[va_last] - oof[va_last]))
+    art = fit_linear(df)
+    modeling.save(art, "trips")
 
     report = {
-        "rows": len(df), "features": list(X.columns), "validation_order": order_src,
-        "target_mode": mode, "rounds": rounds, "seeds": config.SEEDS,
-        "mae_per_fold": dict(zip([f[0] for f in folds], run["scores"])),
-        "mae_per_fold_other_mode": {m: runs[m]["scores"] for m in runs if m != mode},
+        "rows": len(df), "model": "linear median regression (L1)", "features": art["features"],
+        "validation_order": order_src,
+        "mae_per_fold": {k: dict(zip([f[0] for f in folds], v)) for k, v in scores.items()},
         "last_fold": {
-            "mae": mae(y[va_last], run["oof"][va_last]),
-            "mae_median_baseline": mae(y[va_last], base_last),
-            "mae_by_surface": by_surface, "mae_by_weather": by_weather,
+            "mae": scores["linear_median"][-1],
+            "mae_lgbm_l1": scores["lgbm_l1"][-1],
+            "mae_median_baseline": scores["median_by_surface_distance"][-1],
+            "mae_by_surface": va_df.groupby(va_df["road_surface"].astype(str))["err"].mean().round(3).to_dict(),
+            "mae_by_weather": va_df.groupby(va_df["weather"].astype(str))["err"].mean().round(3).to_dict(),
         },
-        "unseen_site_mae": site_report,
+        "coefficients": dict(zip(art["features"], np.round(art["model"].coef_, 4).tolist())),
+        "intercept": float(art["model"].intercept_),
     }
     modeling.write_report("trips", report)
-    print(f"  last fold MAE {report['last_fold']['mae']:.3f} vs median baseline "
-          f"{report['last_fold']['mae_median_baseline']:.3f}")
-    print(f"trips done in {time.time() - t0:.0f}s, mode={mode}, {rounds} rounds x {len(config.SEEDS)} seeds")
+    print(f"trips done in {time.time() - t0:.0f}s")
+
+
+def predict(art, df: pd.DataFrame) -> np.ndarray:
+    X = trip_linear.design(df, art["spec"])[art["features"]]
+    return to_minutes(trip_linear.predict(art["model"], X))
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ CLASSES = [
 ]
 
 # Shift change hours (local time). Used for "minutes to shift boundary" features.
-SHIFT_BOUNDARY_HOURS = [8, 20]
+SHIFT_BOUNDARY_HOURS = [0, 12]
 
 # Time-ordered validation windows as fractions of the train period.
 # Each fold trains on everything before `lo` and validates on (lo, hi].
@@ -47,7 +47,7 @@ STOP_ALIASES = {
     "location_type": ["location_type", "location", "place_type", "loc_type", "place", "zone_type"],
     "engine_on": ["engine_on", "engine_running", "engine", "is_engine_on", "engine_state"],
     "queue_ahead": ["queue_ahead", "queue_len", "queue_length", "queue", "queue_size"],
-    "speed_before": ["speed_before", "speed_before_kmh", "speed_before_stop", "speed_kmh_before", "speed_kmh"],
+    "speed_before": ["speed_before", "prior_speed_kmh", "prior_speed", "speed_before_kmh", "speed_before_stop", "speed_kmh_before", "speed_kmh"],
     "weather": ["weather", "weather_type"],
     "shift": ["shift", "shift_id", "shift_name", "shift_type"],
     "blasting_nearby": ["blasting_nearby", "blasting", "blast_nearby", "is_blasting", "blasting_near"],

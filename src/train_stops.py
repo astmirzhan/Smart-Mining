@@ -8,8 +8,13 @@ from sklearn.metrics import confusion_matrix, f1_score
 from . import config, data, features, modeling
 
 K = len(config.CLASSES)
-PARAMS = {"objective": "multiclass", "num_class": K, "metric": "multi_logloss"}
-WEIGHT_POWERS = [0.5, 1.0]  # 1.0 = sklearn "balanced", 0.5 = softened
+PARAMS = {"objective": "multiclass", "num_class": K, "metric": "multi_logloss",
+          "learning_rate": 0.02, "num_leaves": 7, "min_data_in_leaf": 60, "lambda_l2": 5.0}
+WEIGHT_POWERS = [0.25, 0.5]  # 1.0 would be sklearn "balanced"; softened weights score better here
+# Stops are independent samples, not a dispatch log (starter README), so truck-history and
+# concurrency features carry no signal; validation confirmed it. The model uses row features only.
+MODEL_FEATURES = ["duration_min", "engine_on", "queue_ahead", "speed_before", "blasting_nearby",
+                  "location_type", "weather", "abs_min_to_shift_boundary", "minute_of_day"]
 
 
 def class_weights(y: np.ndarray, power: float) -> np.ndarray:
@@ -60,7 +65,7 @@ def main():
     spec = features.fit_stop_spec(df)
     raw = features.stop_features(df, spec)
     levels = features.fit_levels(raw)
-    X = features.finalize(raw, levels)
+    X = features.finalize(raw, levels)[MODEL_FEATURES]
     y = df["cause"].map(config.CLASSES.index).to_numpy()
     folds = list(modeling.time_folds(order))
     print(f"stops: {len(df)} rows, {X.shape[1]} features, folds by {order_src}")

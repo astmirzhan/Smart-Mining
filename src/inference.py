@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from . import features, train_trips
+from . import features, train_trips, trip_linear
 
 
 def stop_matrix(art, df: pd.DataFrame) -> pd.DataFrame:
@@ -11,8 +11,7 @@ def stop_matrix(art, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def trip_matrix(art, df: pd.DataFrame) -> pd.DataFrame:
-    raw = features.trip_features(df, art["spec"])
-    return features.finalize(raw, art["levels"])[art["features"]]
+    return trip_linear.design(df, art["spec"])[art["features"]]
 
 
 def stop_proba(art, X: pd.DataFrame) -> np.ndarray:
@@ -37,18 +36,17 @@ def stop_contrib(art, X: pd.DataFrame) -> np.ndarray:
 
 
 def trip_predict(art, df: pd.DataFrame, X: pd.DataFrame) -> np.ndarray:
-    dist = train_trips._dist(df)
-    pred = np.mean([b.predict(X) for b in art["boosters"]], axis=0)
-    return train_trips.to_minutes(pred, dist, art["mode"])
+    return train_trips.to_minutes(trip_linear.predict(art["model"], X))
 
 
 def trip_contrib(art, df: pd.DataFrame, X: pd.DataFrame) -> np.ndarray:
-    """Contributions in minutes, shape (rows, features + 1); last slot is the base value.
+    """Per-feature minutes relative to an average train trip, shape (rows, features + 1).
 
-    In per_km mode the model predicts pace, so every contribution is scaled by distance;
-    the sum still equals the predicted minutes (before clipping at zero).
+    The last slot is the prediction for the average trip, so each row sums to the
+    predicted minutes (before clipping).
     """
-    c = np.mean([b.predict(X, pred_contrib=True) for b in art["boosters"]], axis=0)
-    if art["mode"] == "per_km":
-        c = c * train_trips._dist(df)[:, None]
-    return c
+    coef = art["model"].coef_
+    mean = np.array([art["mean"][c] for c in art["features"]])
+    contrib = (X.to_numpy(float) - mean) * coef
+    base = np.full((len(X), 1), art["model"].intercept_ + float(mean @ coef))
+    return np.hstack([contrib, base])
