@@ -11,19 +11,26 @@ interface Props {
   stops: Stop[];
   shift: string;
   onShift: (s: string) => void;
+  initialGroup?: string;
 }
 
-export function StopsView({ meta, stops, shift, onShift }: Props) {
+export function StopsView({ meta, stops, shift, onShift, initialGroup = "all" }: Props) {
   const T = useT();
-  const [group, setGroup] = useState("all");
+  const [group, setGroup] = useState(initialGroup);
   const [truck, setTruck] = useState<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
 
   const sorted = useMemo(() => [...stops].sort((a, b) => (a.t < b.t ? 1 : -1)), [stops]);
-  const table = useMemo(() => {
-    const causes = GROUPS.find((g) => g.key === group)?.causes;
-    return sorted.filter((s) => (!causes || causes.includes(s.cause)) && (!truck || s.truck === truck));
-  }, [sorted, group, truck]);
+  const low = (s: Stop) => s.conf < meta.review_conf;
+  const inGroup = (s: Stop, key: string) => {
+    if (key === "review") return low(s);
+    const causes = GROUPS.find((g) => g.key === key)?.causes;
+    return !causes || causes.includes(s.cause);
+  };
+  const table = useMemo(
+    () => sorted.filter((s) => inGroup(s, group) && (!truck || s.truck === truck)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sorted, group, truck, meta.review_conf]);
   const sel = sorted.find((s) => s.id === selId) ?? table[0] ?? sorted[0];
 
   const idle = stops.reduce((a, s) => a + s.dur, 0);
@@ -48,10 +55,7 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
       .map(([id, x]) => ({ id, ...x, main: Object.entries(x.causes).sort((a, b) => b[1] - a[1])[0][0] }))
       .sort((a, b) => b.minutes - a.minutes);
   }, [stops]);
-  const groupCount = (key: string) => {
-    const causes = GROUPS.find((g) => g.key === key)?.causes;
-    return stops.filter((s) => (!causes || causes.includes(s.cause)) && (!truck || s.truck === truck)).length;
-  };
+  const groupCount = (key: string) => stops.filter((s) => inGroup(s, key) && (!truck || s.truck === truck)).length;
 
   if (!sel) return null;
   const color = COLORS[sel.cause];
@@ -175,6 +179,7 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
               <h2 className="h-card">{T.t("confidence")}</h2>
               <p className="mt-1 hidden text-[13px] text-muted sm:block">{T.t("confidenceHint")}</p>
               <div className="mx-auto mt-2 max-w-[230px]"><Gauge value={sel.conf} /></div>
+              {low(sel) && <div className="mt-1 text-center text-[13px] font-medium text-[#B7791F]">{T.t("reviewHint")}</div>}
             </Card>
           </div>
         <Card className="flex-1">
@@ -234,7 +239,7 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
               <span className="rounded-[9px] border border-line px-2.5 py-0.5 text-[14px] font-medium">{table.length}</span></h2>
             <div className="w-full min-w-0 md:w-auto">
             <Segmented label="groups" value={group} onChange={(g) => { setGroup(g); setSelId(null); }}
-              options={["all", ...GROUPS.map((g) => g.key)].map((k) => ({
+              options={["all", ...GROUPS.map((g) => g.key), "review"].map((k) => ({
                 value: k, label: <>{T.t(k as "all")} <b className="ml-1 font-medium">{groupCount(k)}</b></>,
               }))} />
             </div>
@@ -248,7 +253,8 @@ export function StopsView({ meta, stops, shift, onShift }: Props) {
               <motion.button layout="position" key={s.id} onClick={() => setSelId(s.id)}
                 className={`w-full rounded-2xl border px-4 py-3 text-left text-[15px] transition-colors md:grid md:h-[64px] md:grid-cols-[1fr_1fr_1.3fr_.8fr_.5fr_1.6fr] md:items-center md:gap-3 md:px-5 md:py-0 ${s.id === sel.id ? "border-violet bg-white shadow-[0_10px_24px_-18px_rgba(123,91,228,.7)]" : "border-[#F1F1F4] bg-[#FAFAFB] hover:bg-[#F4F4F7]"}`}>
                 <span className="flex items-center justify-between gap-2 md:contents">
-                  <span className="font-medium md:font-normal">{s.id}</span>
+                  <span className="flex items-center gap-1.5 font-medium md:font-normal">{s.id}
+                    {low(s) && <span className="h-2 w-2 rounded-full bg-[#F1AC3B]" title={T.t("reviewHint")} />}</span>
                   <span className="md:hidden"><Pill color={COLORS[s.cause]}>{cap(T.cause(s.cause))}</Pill></span>
                 </span>
                 <span className="mt-1 block text-[13.5px] text-muted md:hidden">{s.truck}, {cap(T.value(s.loc))}, {s.t.slice(11)}, {T.fmt(s.dur)} {T.t("min")}</span>

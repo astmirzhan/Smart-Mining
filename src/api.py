@@ -5,7 +5,7 @@ Run: make demo   ->  http://localhost:8501
 """
 from functools import lru_cache
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -54,6 +54,8 @@ def meta():
         "i18n": {"causes": i18n.CAUSES, "values": i18n.VALUES},
         "metrics": export_demo.metrics_payload(),
         "shifts": shifts,
+        "review_conf": config.REVIEW_CONF,
+        "fuel_rate": config.FUEL_RATE_LPH,
         "trip_options": {
             "models": model["spec"]["models"],
             "weathers": ["clear", *model["spec"]["weathers"]],
@@ -78,17 +80,20 @@ def _shift_rows(shift: str) -> list[dict]:
 
 
 @app.get("/api/insights")
-def shift_insights(shift: str):
-    """Manager summary: losses by cause and model-estimated savings per shift."""
-    return insights.shift_insights(_shift_rows(shift))
+def shift_insights(shift: str, rate: float = Query(config.FUEL_RATE_LPH, gt=0, le=500)):
+    """Manager summary: losses by cause, idle fuel, excavator load by hour, model-estimated savings.
+
+    rate is the idle fuel burn in litres per hour (an assumption the manager can change).
+    """
+    return insights.shift_insights(_shift_rows(shift), rate)
 
 
 @app.get("/api/report", response_class=HTMLResponse)
-def shift_report(shift: str, lang: str = "ru"):
+def shift_report(shift: str, lang: str = "ru", rate: float = Query(config.FUEL_RATE_LPH, gt=0, le=500)):
     """Printable shift report as a standalone HTML file."""
     if lang not in i18n.LANGS:
         raise HTTPException(400, f"lang must be one of {i18n.LANGS}")
-    html = insights.report_html(shift, insights.shift_insights(_shift_rows(shift)), lang)
+    html = insights.report_html(shift, insights.shift_insights(_shift_rows(shift), rate), lang)
     name = f"shift-report-{shift[:10]}-{shift[11:13]}-{lang}.html"
     return HTMLResponse(html, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
@@ -101,7 +106,10 @@ def trips(limit: int = 200):
 
 @app.post("/api/forecast")
 def forecast(t: Trip):
-    """Cycle forecast in minutes with per-factor minutes relative to an average trip."""
+    """Cycle forecast in minutes with per-factor minutes relative to an average trip.
+
+    lo..hi is the range that held about 80% of held-out trips (split-conformal).
+    """
     art = _trip_art()
     import pandas as pd
 
@@ -121,7 +129,10 @@ def forecast(t: Trip):
         if g:
             groups[g] = groups.get(g, 0.0) + float(c * (v - m))
     factors = sorted(groups.items(), key=lambda kv: -abs(kv[1]))
-    return {"minutes": max(raw, train_trips.MIN_MINUTES), "base": base, "factors": factors}
+    minutes = max(raw, train_trips.MIN_MINUTES)
+    iv = art.get("interval", {"lo": 0.0, "hi": 0.0, "coverage": 0.0})
+    return {"minutes": minutes, "base": base, "factors": factors,
+            "lo": max(raw + iv["lo"], train_trips.MIN_MINUTES), "hi": raw + iv["hi"], "coverage": iv["coverage"]}
 
 
 if DIST.exists():

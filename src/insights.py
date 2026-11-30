@@ -10,7 +10,7 @@ from html import escape
 
 import pandas as pd
 
-from . import data, i18n, inference, modeling
+from . import config, data, i18n, inference, modeling
 
 SHIFT_MIN = 12 * 60
 
@@ -40,6 +40,9 @@ def trip_effects() -> dict:
     d.loc[rough, "road_surface"] = "compacted_gravel"
     out["surface"] = base - mean_cycle(d)
     out["surface_per_rough_trip"] = out["surface"] / max(out["rough_share"], 1e-9)
+    if "shift_hour" in df.columns:
+        pred = inference.trip_predict(art, df, inference.trip_matrix(art, df))
+        out["cycle_by_hour"] = pd.Series(pred).groupby(df["shift_hour"].astype(int).to_numpy()).mean().to_dict()
     return out
 
 
@@ -53,7 +56,31 @@ def _text(ru: str, kz: str) -> dict:
     return {"ru": ru, "kz": kz}
 
 
-def shift_insights(stops: list[dict]) -> dict:
+def _fuel(df: pd.DataFrame, rate: float) -> dict:
+    """Engine-on idle hours (from the data) and litres (hours x assumed rate)."""
+    on = df[df["eng"] == 1]
+    engine_h = float(on["dur"].sum()) / 60
+    by_cause = (on.groupby("cause")["dur"].sum() / 60).sort_values(ascending=False).head(3)
+    return {"engine_hours": engine_h, "liters": engine_h * rate, "rate": rate,
+            "by_cause": [{"cause": c, "hours": float(h), "liters": float(h) * rate} for c, h in by_cause.items()]}
+
+
+def _by_hour(df: pd.DataFrame, eff: dict) -> list[dict]:
+    """Excavator load through the shift: minutes trucks queued to load, per shift hour."""
+    q = df[df["cause"] == "queue_load"].groupby("h")["dur"].sum()
+    n = df.groupby("h").size()
+    cyc = eff.get("cycle_by_hour", {})
+    return [{"h": h, "queue_load": float(q.get(h, 0.0)), "stops": int(n.get(h, 0)),
+             "cycle": float(cyc[h]) if h in cyc else None} for h in range(12)]
+
+
+def _review(df: pd.DataFrame) -> dict:
+    low = df[df["conf"] < config.REVIEW_CONF].sort_values("conf")
+    return {"threshold": config.REVIEW_CONF, "count": int(len(low)), "share": float(len(low) / max(len(df), 1)),
+            "ids": low["id"].head(50).tolist()}
+
+
+def shift_insights(stops: list[dict], fuel_rate: float = config.FUEL_RATE_LPH) -> dict:
     """Summary of one shift from the demo stop rows (predicted causes)."""
     df = pd.DataFrame(stops)
     trucks = int(df["truck"].nunique())
@@ -103,7 +130,7 @@ def shift_insights(stops: list[dict]) -> dict:
                             f"технологиялық себепсіз {_num(h, 0)} сағат, {n} тоқтау"))
     top_break = (df[df["cause"] == "breakdown"].groupby("truck")["dur"].sum().sort_values(ascending=False))
     worst = top_break.index[0] if len(top_break) else ""
-    loss("breakdown", _text("Проверить технику с частыми поломками", "Жиі бұзылатын техниканы тексеру"),
+    loss("breakdown", _text("Проверить технику с частыми поломками", "Жиі ақау беретін техниканы тексеру"),
          lambda h, n: _text(f"поломки {_num(h, 0)} ч, больше всего {worst}",
                             f"ақау {_num(h, 0)} сағат, ең көбі {worst}"))
     loss("excavator_move", _text("Планировать перестановку экскаваторов", "Экскаватор ауыстыруды жоспарлау"),
@@ -123,6 +150,8 @@ def shift_insights(stops: list[dict]) -> dict:
         f"Басты резерв: {first['title']['kz'][0].lower() + first['title']['kz'][1:]}, ауысымына ≈ {_num(first['hours'], 0)} сағат.",
     )
     by_truck = df.groupby("truck")["dur"].sum().sort_values(ascending=False).head(5)
+    by_hour = _by_hour(df, eff)
+    peak = max(by_hour, key=lambda r: r["queue_load"])
     return {
         "headline": headline,
         "idle_hours": idle_min / 60, "stops": int(len(df)), "trucks": trucks,
@@ -131,6 +160,13 @@ def shift_insights(stops: list[dict]) -> dict:
         "top_trucks": [{"truck": t, "hours": float(m) / 60} for t, m in by_truck.items()],
         "levers": levers,
         "losses": losses[:3],
+        "fuel": _fuel(df, fuel_rate),
+        "by_hour": by_hour,
+        "peak_hour": peak["h"],
+        "peak_text": _text(
+            f"Пик очереди у экскаваторов: {peak['h'] + 1}-й час смены, {_num(peak['queue_load'], 0)} мин ожидания",
+            f"Экскаватор кезегінің шыңы: ауысымның {peak['h'] + 1}-сағаты, {_num(peak['queue_load'], 0)} минут күту"),
+        "review": _review(df),
     }
 
 
@@ -138,7 +174,7 @@ REPORT_UI = {
     "title": ("Отчёт по смене", "Ауысым есебі"),
     "shift": ("Смена", "Ауысым"),
     "idle": ("Простой, ч", "Тоқтау, сағат"),
-    "stops": ("Остановок", "Тоқтаулар"),
+    "stops": ("Остановок", "Тоқтау саны"),
     "trucks": ("Самосвалов", "Самосвалдар"),
     "trips": ("Рейсов, оценка", "Рейстер, бағалау"),
     "actions": ("Что менять", "Не өзгерту керек"),
@@ -149,6 +185,13 @@ REPORT_UI = {
     "hours": ("Часы", "Сағат"),
     "share": ("Доля", "Үлес"),
     "worst": ("Самосвалы с наибольшим простоем", "Ең көп тұрған самосвалдар"),
+    "fuel": ("Топливо на простое", "Тоқтаудағы жанармай"),
+    "fuel_line": ("Двигатель работал на простое {h} ч, это ≈ {l} л при расходе {r} л/ч (расход — допущение).",
+                  "Тоқтау кезінде қозғалтқыш {h} сағат қосулы болды, бұл ≈ {l} л, шығыны {r} л/сағ (шығын — жорамал)."),
+    "excav": ("Очередь у экскаваторов", "Экскаватор кезегі"),
+    "review": ("На ручную проверку", "Қолмен тексеруге"),
+    "review_line": ("{n} остановок с уверенностью модели ниже {t}%: {ids}",
+                    "Модель сенімділігі {t}%-дан төмен {n} тоқтау: {ids}"),
     "note": ("Причины определены моделью по данным остановок. Резерв посчитан моделью времени рейса для всех рейсов "
              "и пересчитан на смену; это оценка, а не гарантия.",
              "Себептерді модель тоқтау деректері бойынша анықтады. Резервті рейс уақыты моделі барлық рейстер бойынша "
@@ -168,6 +211,12 @@ def report_html(shift: str, ins: dict, lang: str) -> str:
         f"<tr><td>{e(i18n.cause(c['cause'], lang))}</td><td class=n>{_num(c['hours'])}</td>"
         f"<td class=n>{_num(c['share'] * 100, 0)}%</td></tr>" for c in ins["by_cause"])
     rows_t = "".join(f"<tr><td>{e(t['truck'])}</td><td class=n>{_num(t['hours'])}</td></tr>" for t in ins["top_trucks"])
+    f = ins["fuel"]
+    fuel_line = u["fuel_line"].format(h=_num(f["engine_hours"]), l=_num(f["liters"], 0), r=_num(f["rate"], 0))
+    rows_f = "".join(f"<tr><td>{e(i18n.cause(c['cause'], lang))}</td><td class=n>{_num(c['liters'], 0)} л</td></tr>"
+                     for c in f["by_cause"])
+    rv = ins["review"]
+    review_line = u["review_line"].format(n=rv["count"], t=_num(rv["threshold"] * 100, 0), ids=", ".join(rv["ids"][:20]))
     kpi = lambda label, val: f"<div class=k><b>{val}</b><span>{label}</span></div>"
     return f"""<!doctype html><html lang="{'kk' if lang == 'kz' else 'ru'}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{u['title']} {e(shift)}</title>
@@ -187,5 +236,8 @@ table{{width:100%;border-collapse:collapse}} td{{padding:8px 6px;border-bottom:1
 <h2>{u['actions']}</h2><table>{rows_a}</table>
 <h2>{u['causes']}</h2><table><tr class=m><td>{u['cause']}</td><td class=n>{u['hours']}</td><td class=n>{u['share']}</td></tr>{rows_c}</table>
 <h2>{u['worst']}</h2><table>{rows_t}</table>
+<h2>{u['excav']}</h2><p>{e(ins['peak_text'][lang])}</p>
+<h2>{u['fuel']}</h2><p>{e(fuel_line)}</p><table>{rows_f}</table>
+<h2>{u['review']}</h2><p class=m>{e(review_line)}</p>
 <p class=note>{u['note']}</p>
 </body></html>"""

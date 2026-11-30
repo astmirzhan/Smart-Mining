@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Download, TrendingUp } from "lucide-react";
+import { Download, Fuel, SearchCheck, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Insights, type Meta } from "../lib/api";
 import { cap, COLORS, shiftLabel, useT } from "../lib/i18n";
@@ -9,23 +9,28 @@ interface Props {
   meta: Meta;
   shift: string;
   onShift: (s: string) => void;
+  onReview: () => void;
 }
 
-export function SummaryView({ meta, shift, onShift }: Props) {
+export function SummaryView({ meta, shift, onShift, onReview }: Props) {
   const T = useT();
   const [ins, setIns] = useState<Insights | null>(null);
   const [error, setError] = useState(false);
+  const [rate, setRate] = useState(meta.fuel_rate);
 
   useEffect(() => {
-    setIns(null);
-    api.insights(shift).then(setIns).catch(() => setError(true));
-  }, [shift]);
+    const h = setTimeout(() => api.insights(shift, rate).then(setIns).catch(() => setError(true)), rate === meta.fuel_rate ? 0 : 250);
+    return () => clearTimeout(h);
+  }, [shift, rate, meta.fuel_rate]);
+  useEffect(() => setIns(null), [shift]);
 
   if (error) return <div className="py-32 text-center text-muted">{T.t("error")}</div>;
   if (!ins) return <div className="py-32 text-center text-muted">{T.t("loading")}</div>;
 
   const maxLever = Math.max(...ins.levers.map((a) => a.hours));
   const maxLoss = Math.max(...ins.losses.map((a) => a.hours), 1);
+  const maxHour = Math.max(...ins.by_hour.map((h) => h.queue_load), 1);
+  const maxFuel = Math.max(...ins.fuel.by_cause.map((c) => c.liters), 1);
   const kpis: [string, string][] = [
     [T.fmt(ins.idle_hours), T.t("idleH")],
     [T.fmt(ins.stops), T.t("stopsCount").toLowerCase()],
@@ -41,10 +46,16 @@ export function SummaryView({ meta, shift, onShift }: Props) {
             className="rounded-xl bg-[#F2F2F5] px-3 py-2 text-[14px] outline-none">
             {meta.shifts.map((s) => <option key={s} value={s}>{T.t("shift")} {shiftLabel(s)}</option>)}
           </select>
-          <a href={`/api/report?shift=${encodeURIComponent(shift)}&lang=${T.lang}`}
-            className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-white transition-opacity hover:opacity-85">
-            <Download size={16} strokeWidth={2} /> {T.t("report")}
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={onReview}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#FDF1DC] px-4 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-[#FBE6C2]">
+              <SearchCheck size={16} strokeWidth={2} /> {ins.review.count} {T.t("toReview")}
+            </button>
+            <a href={`/api/report?shift=${encodeURIComponent(shift)}&lang=${T.lang}&rate=${rate}`}
+              className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-white transition-opacity hover:opacity-85">
+              <Download size={16} strokeWidth={2} /> {T.t("report")}
+            </a>
+          </div>
         </div>
         <p className="mt-5 max-w-[60ch] text-balance text-[21px] font-medium leading-snug tracking-[-0.02em] sm:text-[27px]">
           {ins.headline[T.lang]}
@@ -120,6 +131,55 @@ export function SummaryView({ meta, shift, onShift }: Props) {
               ))}
             </div>
           </div>
+        </Card>
+      </section>
+
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <Card>
+          <h2 className="h-card">{T.t("excavLoad")}</h2>
+          <p className="mt-1 text-[14px] text-muted">{ins.peak_text[T.lang]}</p>
+          <div className="mt-5 flex h-[150px] items-end gap-1.5 sm:gap-2" role="img" aria-label={ins.peak_text[T.lang]}>
+            {ins.by_hour.map((h) => (
+              <div key={h.h} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                title={`${h.h + 1}: ${T.fmt(h.queue_load)} ${T.t("min")}`}>
+                <motion.div className="w-full rounded-[8px]" initial={{ height: 0 }} animate={{ height: `${(h.queue_load / maxHour) * 100}%` }}
+                  transition={{ duration: 0.5, delay: h.h * 0.02 }}
+                  style={{ background: h.h === ins.peak_hour ? "#A285F4" : "#E4DBFC", minHeight: 3 }} />
+                <span className={`text-[12px] ${h.h === ins.peak_hour ? "font-medium text-ink" : "text-muted"}`}>{h.h + 1}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="h-card">{T.t("fuel")}</h2>
+            <Fuel size={20} className="text-muted" />
+          </div>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <div className="text-[34px] font-medium leading-none tracking-[-0.03em]">≈ {T.fmt(ins.fuel.liters)} {T.t("liters")}</div>
+              <div className="mt-2 text-[14px] text-muted">{T.fmt(ins.fuel.engine_hours, 1)} {T.t("engineH")}</div>
+            </div>
+            <label className="flex items-center gap-2 text-[13px] text-muted">
+              <input type="number" min={1} max={500} step={5} value={rate}
+                onChange={(e) => { const v = Number(e.target.value); if (v > 0 && v <= 500) setRate(v); }}
+                className="w-[64px] rounded-lg bg-[#F2F2F5] px-2 py-1 text-right text-[14px] text-ink outline-none focus:ring-2 focus:ring-violet" />
+              {T.t("rate")}
+            </label>
+          </div>
+          <ul className="mt-4 space-y-3">
+            {ins.fuel.by_cause.map((c) => (
+              <li key={c.cause}>
+                <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                  <span>{cap(T.cause(c.cause))}</span>
+                  <span className="whitespace-nowrap">{T.fmt(c.liters)} {T.t("liters")}</span>
+                </div>
+                <Bar value={c.liters / maxFuel} color={COLORS[c.cause] ?? "#CED1D8"} className="mt-1 h-1.5" />
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 text-[12.5px] text-muted">{T.t("assumption")}</div>
         </Card>
       </section>
     </div>

@@ -19,6 +19,7 @@ export default function App() {
   const [stops, setStops] = useState<Stop[] | null>(null);
   const [trips, setTrips] = useState<Trip[] | null>(null);
   const [error, setError] = useState(false);
+  const [stopsGroup, setStopsGroup] = useState("all");
   const T = useMemo(() => makeT(lang, meta), [lang, meta]);
 
   useEffect(() => {
@@ -53,7 +54,7 @@ export default function App() {
           </div>
           <nav className="order-last col-span-2 flex gap-2.5 lg:order-none lg:col-span-1">
             {nav.map(({ v, icon: Icon }) => (
-              <button key={v} onClick={() => setView(v)} aria-label={T.t(v)} title={T.t(v)}
+              <button key={v} onClick={() => { setStopsGroup("all"); setView(v); }} aria-label={T.t(v)} title={T.t(v)}
                 className={`relative flex h-[48px] flex-1 items-center justify-center gap-2.5 rounded-2xl px-4 transition-colors sm:h-[52px] lg:flex-none ${view === v ? "text-ink" : "bg-white/55 text-muted hover:bg-white/85 hover:text-ink"}`}>
                 {view === v && <motion.span layoutId="nav" className="absolute inset-0 rounded-2xl bg-white shadow-[0_8px_22px_-14px_rgba(21,23,28,.35)]" transition={{ type: "spring", stiffness: 450, damping: 38 }} />}
                 <Icon className="relative" size={21} strokeWidth={1.8} />
@@ -81,11 +82,13 @@ export default function App() {
         ) : !meta || !stops || !trips || !shift ? (
           <div className="py-32 text-center text-muted">{T.t("loading")}</div>
         ) : view === "stops" ? (
-          <StopsView meta={meta} stops={stops} shift={shift} onShift={(s) => { setStops(null); setShift(s); }} />
+          <StopsView key={stopsGroup} meta={meta} stops={stops} shift={shift} initialGroup={stopsGroup}
+            onShift={(s) => { setStops(null); setShift(s); }} />
         ) : view === "trips" ? (
           <TripsView meta={meta} trips={trips} />
         ) : (
-          <SummaryView meta={meta} shift={shift} onShift={(s) => { setStops(null); setShift(s); }} />
+          <SummaryView meta={meta} shift={shift} onShift={(s) => { setStops(null); setShift(s); }}
+            onReview={() => { setStopsGroup("review"); setView("stops"); }} />
         )}
       </div>
     </I18n.Provider>

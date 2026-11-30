@@ -156,6 +156,26 @@
         ]
       }
     },
+    "review": {
+      "threshold": 0.5,
+      "by_threshold": {
+        "0.4": {
+          "share": 0.10566666666666667,
+          "accuracy_below": 0.3501577287066246,
+          "accuracy_above": 0.7599701826313828
+        },
+        "0.5": {
+          "share": 0.22033333333333333,
+          "accuracy_below": 0.38729198184568836,
+          "accuracy_above": 0.8097477554510475
+        },
+        "0.6": {
+          "share": 0.33766666666666667,
+          "accuracy_below": 0.4442250740375123,
+          "accuracy_above": 0.8555611474584801
+        }
+      }
+    },
     "multipliers": {
       "queue_load": 1.0,
       "queue_unload": 1.0,
@@ -248,6 +268,13 @@
         "rain": 2.578
       }
     },
+    "interval": {
+      "target": 0.8,
+      "lo": -2.9736514985159013,
+      "hi": 3.9513085752341075,
+      "coverage_last_fold": 0.807,
+      "width_min": 6.924960073750009
+    },
     "coefficients": {
       "distance_km": 5.1721,
       "grade_pct": 1.0117,
@@ -293,5 +320,38 @@
       2.4186,
       2.3777
     ]
+  },
+  "shift_check": {
+    "stops": {
+      "auc": 0.506,
+      "per_feature_auc": {
+        "duration_min": 0.515,
+        "speed_before": 0.511,
+        "weather": 0.509,
+        "location_type": 0.508,
+        "queue_ahead": 0.505,
+        "abs_min_to_shift_boundary": 0.504,
+        "blasting_nearby": 0.503,
+        "minute_of_day": 0.502,
+        "engine_on": 0.5,
+        "on_minute": 0.5
+      }
+    },
+    "trips": {
+      "auc": 0.567,
+      "per_feature_auc": {
+        "distance_km": 0.559,
+        "grade_pct": 0.545,
+        "road_surface": 0.53,
+        "queue_load": 0.521,
+        "queue_unload": 0.516,
+        "truck_model": 0.505,
+        "weather": 0.503,
+        "payload_t": 0.501,
+        "shift_hour": 0.5
+      },
+      "mae_test_like_20pct": 2.469,
+      "mae_rest": 2.288
+    }
   }
 }

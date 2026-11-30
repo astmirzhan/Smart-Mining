@@ -30,6 +30,13 @@ CLASSES = [
     "no_reason",
 ]
 
+# Idle fuel burn of a haul truck with the engine on, litres per hour. Not in the data: an
+# editable assumption (open sources give 30-50 l/h for heavy trucks idling).
+FUEL_RATE_LPH = 35.0
+
+# Stops with model confidence below this go to the "check by hand" list in the demo.
+REVIEW_CONF = 0.5
+
 # Shift change hours (local time). Used for "minutes to shift boundary" features.
 SHIFT_BOUNDARY_HOURS = [0, 12]
 

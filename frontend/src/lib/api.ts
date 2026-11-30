@@ -5,6 +5,8 @@ export interface Meta {
   i18n: { causes: Record<string, Record<Lang, string>>; values: [string, Record<Lang, string>][] };
   metrics: { f1: number; f1_base: number; mae: number; mae_base: number; per_class: Record<string, number> };
   shifts: string[];
+  review_conf: number;
+  fuel_rate: number;
   trip_options: { models: string[]; weathers: string[]; surfaces: string[] };
 }
 
@@ -29,9 +31,13 @@ export interface Insights {
   by_cause: { cause: string; hours: number; share: number }[];
   top_trucks: { truck: string; hours: number }[];
   levers: Action[]; losses: Action[];
+  fuel: { engine_hours: number; liters: number; rate: number; by_cause: { cause: string; hours: number; liters: number }[] };
+  by_hour: { h: number; queue_load: number; stops: number }[];
+  peak_hour: number; peak_text: Text;
+  review: { threshold: number; count: number; share: number; ids: string[] };
 }
 
-export interface Forecast { minutes: number; base: number; factors: [string, number][] }
+export interface Forecast { minutes: number; base: number; factors: [string, number][]; lo: number; hi: number; coverage: number }
 
 async function get<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
@@ -42,7 +48,8 @@ async function get<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   meta: () => get<Meta>("/api/meta"),
   stops: (shift: string) => get<Stop[]>(`/api/stops?shift=${encodeURIComponent(shift)}`),
-  insights: (shift: string) => get<Insights>(`/api/insights?shift=${encodeURIComponent(shift)}`),
+  insights: (shift: string, rate: number) =>
+    get<Insights>(`/api/insights?shift=${encodeURIComponent(shift)}&rate=${rate}`),
   trips: () => get<Trip[]>("/api/trips?limit=200"),
   forecast: (t: Trip) =>
     get<Forecast>("/api/forecast", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(t) }),

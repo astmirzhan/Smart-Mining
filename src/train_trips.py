@@ -13,6 +13,7 @@ from . import config, data, features, modeling, trip_linear
 LGBM_PARAMS = {"objective": "l1", "metric": "l1", "learning_rate": 0.02, "num_leaves": 7, "min_data_in_leaf": 100}
 MIN_DIST = 0.05
 MIN_MINUTES = 0.5  # validate.py requires strictly positive predictions
+INTERVAL = 0.8  # share of trips the forecast range should cover
 
 
 def _dist(df):
@@ -35,6 +36,16 @@ def median_baseline(train_df, val_df) -> np.ndarray:
     va = val_df.assign(b=bins(val_df), s=val_df["road_surface"].astype(str))
     med = tr.groupby(["s", "b"])["cycle_min"].median().rename("p")
     return va.join(med, on=["s", "b"])["p"].fillna(tr["cycle_min"].median()).to_numpy()
+
+
+def interval_offsets(resid: np.ndarray, target: float = INTERVAL) -> tuple[float, float]:
+    """Split-conformal range from held-out residuals (actual - predicted).
+
+    Residuals are right-skewed, so the range is asymmetric: lower and upper tails
+    each hold (1 - target) / 2 of the trips.
+    """
+    tail = (1 - target) / 2
+    return float(np.quantile(resid, tail)), float(np.quantile(resid, 1 - tail))
 
 
 def fit_linear(train: pd.DataFrame):
@@ -71,7 +82,19 @@ def main():
 
     _, _, va_last = folds[-1]
     va_df = df[va_last].assign(err=np.abs(y[va_last] - oof[va_last]))
+    # Interval: offsets from the early folds' residuals, coverage checked on the last fold.
+    early = np.zeros(len(df), bool)
+    for _, _, va in folds[:-1]:
+        early |= va
+    resid = y - oof
+    lo_e, hi_e = interval_offsets(resid[early])
+    coverage = float(np.mean((resid[va_last] >= lo_e) & (resid[va_last] <= hi_e)))
+    covered = ~np.isnan(oof)
+    lo, hi = interval_offsets(resid[covered])
+    print(f"  interval {INTERVAL:.0%}: [{lo:+.2f}, {hi:+.2f}] min, last-fold coverage {coverage:.3f}")
+
     art = fit_linear(df)
+    art["interval"] = {"lo": lo, "hi": hi, "target": INTERVAL, "coverage": coverage}
     modeling.save(art, "trips")
 
     report = {
@@ -85,6 +108,8 @@ def main():
             "mae_by_surface": va_df.groupby(va_df["road_surface"].astype(str))["err"].mean().round(3).to_dict(),
             "mae_by_weather": va_df.groupby(va_df["weather"].astype(str))["err"].mean().round(3).to_dict(),
         },
+        "interval": {"target": INTERVAL, "lo": lo, "hi": hi, "coverage_last_fold": coverage,
+                     "width_min": hi - lo},
         "coefficients": dict(zip(art["features"], np.round(art["model"].coef_, 4).tolist())),
         "intercept": float(art["model"].intercept_),
     }

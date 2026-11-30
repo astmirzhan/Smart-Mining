@@ -122,6 +122,7 @@ export function TripsView({ meta, trips }: { meta: Meta; trips: Trip[] }) {
               <motion.div key={fc?.minutes.toFixed(1)} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }}
                 className="relative mt-5 text-[32px] font-medium leading-none sm:text-[40px] tracking-[-0.03em]">{fc ? T.fmt(fc.minutes) : "—"}</motion.div>
               <div className="relative mt-2 text-[14px] text-lime-deep">{T.t("forecast")}, {T.t("min")}</div>
+              {fc && <div className="relative mt-1.5 text-[13px] text-lime-deep/80">{T.fmt(fc.lo)}–{T.fmt(fc.hi)} {T.t("min")} {T.t("range")}</div>}
             </Card>
             <Card>
               <div className="flex items-center justify-between"><h2 className="h-card">{T.t("typical")}</h2><GaugeIcon size={20} className="text-muted" /></div>

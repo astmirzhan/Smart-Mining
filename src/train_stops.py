@@ -102,6 +102,17 @@ def main():
     print(f"  last fold macro-F1: raw {last_raw:.4f} -> with multipliers {last_tuned:.4f}")
 
     pred_last = (oof[va_last] * (w_early if last_tuned > last_raw else 1)).argmax(1)
+    # Confidence as the demo shows it, on the last fold: how often low-confidence stops are wrong.
+    adj = oof[va_last] * (w_early if last_tuned > last_raw else 1)
+    conf_last = np.minimum((adj / adj.sum(1, keepdims=True)).max(1), 0.99)
+    hit = pred_last == y[va_last]
+    review = {}
+    for thr in (0.4, 0.5, 0.6):
+        low = conf_last < thr
+        review[str(thr)] = {"share": float(low.mean()), "accuracy_below": float(hit[low].mean()) if low.any() else None,
+                            "accuracy_above": float(hit[~low].mean())}
+    print(f"  review thresholds: {review}")
+
     tr_last = folds[-1][1]
     base_last = rule_baseline(df[tr_last], df[va_last])
     per_class = f1_score(y[va_last], pred_last, labels=list(range(K)), average=None, zero_division=0)
@@ -133,6 +144,7 @@ def main():
             "confusion_matrix": {"labels": config.CLASSES,
                                  "matrix": confusion_matrix(y[va_last], pred_last, labels=list(range(K))).tolist()},
         },
+        "review": {"threshold": config.REVIEW_CONF, "by_threshold": review},
         "multipliers": dict(zip(config.CLASSES, multipliers.round(3).tolist())),
         "unseen_site_macro_f1": site_report,
         "class_counts": df["cause"].value_counts().to_dict(),
