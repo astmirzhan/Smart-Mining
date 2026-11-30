@@ -1,17 +1,19 @@
 import { motion } from "framer-motion";
-import { LayoutGrid, Pickaxe, Route } from "lucide-react";
+import { ClipboardList, LayoutGrid, Pickaxe, Route } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Lang, type Meta, type Stop, type Trip } from "./lib/api";
 import { I18n, makeT, shiftLabel } from "./lib/i18n";
 import { StopsView } from "./views/StopsView";
+import { SummaryView } from "./views/SummaryView";
 import { TripsView } from "./views/TripsView";
 
-type View = "stops" | "trips";
+type View = "stops" | "trips" | "summary";
+const VIEWS: View[] = ["stops", "trips", "summary"];
 const params = new URLSearchParams(location.search);
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(params.get("lang") === "kz" ? "kz" : "ru");
-  const [view, setView] = useState<View>(params.get("tab") === "trips" ? "trips" : "stops");
+  const [view, setView] = useState<View>(VIEWS.find((v) => v === params.get("tab")) ?? "stops");
   const [meta, setMeta] = useState<Meta | null>(null);
   const [shift, setShift] = useState<string | null>(null);
   const [stops, setStops] = useState<Stop[] | null>(null);
@@ -37,6 +39,7 @@ export default function App() {
   const nav: { v: View; icon: typeof LayoutGrid }[] = [
     { v: "stops", icon: LayoutGrid },
     { v: "trips", icon: Route },
+    { v: "summary", icon: ClipboardList },
   ];
 
   return (
@@ -79,8 +82,10 @@ export default function App() {
           <div className="py-32 text-center text-muted">{T.t("loading")}</div>
         ) : view === "stops" ? (
           <StopsView meta={meta} stops={stops} shift={shift} onShift={(s) => { setStops(null); setShift(s); }} />
-        ) : (
+        ) : view === "trips" ? (
           <TripsView meta={meta} trips={trips} />
+        ) : (
+          <SummaryView meta={meta} shift={shift} onShift={(s) => { setStops(null); setShift(s); }} />
         )}
       </div>
     </I18n.Provider>

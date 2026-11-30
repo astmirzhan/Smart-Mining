@@ -14,6 +14,7 @@ STOP_GROUPS = {
     "blasting_nearby": "blasting",
     "shift": "shift_time", "hour": "shift_time", "minute_of_day": "shift_time",
     "min_to_shift_boundary": "shift_time", "abs_min_to_shift_boundary": "shift_time", "dow": "shift_time",
+    "on_minute": "schedule",
     "since_prev_stop": "prev_stop", "prev_duration": "prev_stop", "prev_location": "prev_stop",
     "truck_stops_6h": "prev_stop",
     "since_fuel_stop": "since_fuel",

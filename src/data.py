@@ -52,6 +52,8 @@ def _add_time(df: pd.DataFrame) -> pd.DataFrame:
         df["minute_of_day"] = ts.dt.hour * 60 + ts.dt.minute
         df["dow"] = ts.dt.dayofweek
         df["date"] = ts.dt.date.astype(str)
+        # Scheduled events are logged on the exact minute; sensor-detected stops get arbitrary seconds.
+        df["on_minute"] = (ts.dt.second == 0).astype(int)
     df["hour"] = df["minute_of_day"] // 60
     return df
 

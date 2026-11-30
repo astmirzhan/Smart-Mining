@@ -14,7 +14,7 @@ WEIGHT_POWERS = [0.25, 0.5]  # 1.0 would be sklearn "balanced"; softened weights
 # Stops are independent samples, not a dispatch log (starter README), so truck-history and
 # concurrency features carry no signal; validation confirmed it. The model uses row features only.
 MODEL_FEATURES = ["duration_min", "engine_on", "queue_ahead", "speed_before", "blasting_nearby",
-                  "location_type", "weather", "abs_min_to_shift_boundary", "minute_of_day"]
+                  "location_type", "weather", "abs_min_to_shift_boundary", "minute_of_day", "on_minute"]
 
 
 def class_weights(y: np.ndarray, power: float) -> np.ndarray:

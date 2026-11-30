@@ -66,7 +66,7 @@ def _apply_categories(f: pd.DataFrame, levels: dict) -> pd.DataFrame:
 # ---------------------------------------------------------------- stops
 
 STOP_KNOWN = {"duration_min", "location_type", "engine_on", "queue_ahead", "speed_before", "weather",
-              "shift", "blasting_nearby", "t_min", "minute_of_day", "dow", "hour", "date"}
+              "shift", "blasting_nearby", "t_min", "minute_of_day", "dow", "hour", "date", "on_minute"}
 
 
 def _truck_context(df: pd.DataFrame) -> pd.DataFrame:
@@ -142,6 +142,8 @@ def stop_features(df: pd.DataFrame, spec: dict) -> pd.DataFrame:
         f["min_to_shift_boundary"] = _signed_min_to_boundary(df["minute_of_day"])
         f["abs_min_to_shift_boundary"] = f["min_to_shift_boundary"].abs()
         f["dow"] = df["dow"]
+    if "on_minute" in df.columns:
+        f["on_minute"] = df["on_minute"].astype(int)
     f = f.join(_truck_context(df)).join(_concurrency(df))
     for c in spec["extra_num"]:
         f[f"x_{c}"] = df[c] if c in df.columns else np.nan

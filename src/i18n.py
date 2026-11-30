@@ -86,6 +86,9 @@ STOP_FACTORS = {
                               if r["blasting_nearby"] else
                               {"ru": "взрывных работ рядом не было", "kz": "жақын маңда жарылыс жұмыстары болмады"})[l],
     "shift_time": lambda r, l: _shift_phrase(r, l),
+    "schedule": lambda r, l: ({"ru": "начало ровно по графику", "kz": "дәл кесте бойынша басталды"}
+                              if int(r.get("on_minute", 0)) else
+                              {"ru": "начало не по графику", "kz": "кестеден тыс басталды"})[l],
     "prev_stop": lambda r, l: ({"ru": "первая остановка самосвала в данных", "kz": "самосвалдың алғашқы тоқтауы"}
                                if r.get("since_prev_stop") != r.get("since_prev_stop") else
                                {"ru": f"с прошлой остановки {_n(r['since_prev_stop'])} мин",

@@ -19,6 +19,18 @@ export interface Trip {
   surf: string; weather: string; ql: number; qu: number; sh: number;
 }
 
+type Text = Record<Lang, string>;
+export interface Action {
+  key: string; kind: "saving" | "loss"; hours: number; title: Text; detail: Text;
+  per_trip?: number; trips_gain?: number;
+}
+export interface Insights {
+  headline: Text; idle_hours: number; stops: number; trucks: number; trips_est: number; cycle: number;
+  by_cause: { cause: string; hours: number; share: number }[];
+  top_trucks: { truck: string; hours: number }[];
+  levers: Action[]; losses: Action[];
+}
+
 export interface Forecast { minutes: number; base: number; factors: [string, number][] }
 
 async function get<T>(url: string, init?: RequestInit): Promise<T> {
@@ -30,6 +42,7 @@ async function get<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   meta: () => get<Meta>("/api/meta"),
   stops: (shift: string) => get<Stop[]>(`/api/stops?shift=${encodeURIComponent(shift)}`),
+  insights: (shift: string) => get<Insights>(`/api/insights?shift=${encodeURIComponent(shift)}`),
   trips: () => get<Trip[]>("/api/trips?limit=200"),
   forecast: (t: Trip) =>
     get<Forecast>("/api/forecast", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(t) }),

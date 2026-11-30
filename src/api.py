@@ -6,11 +6,11 @@ Run: make demo   ->  http://localhost:8501
 from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, export_demo, i18n, modeling, trip_linear, train_trips
+from . import config, export_demo, i18n, insights, modeling, trip_linear, train_trips
 
 DIST = config.ROOT / "frontend" / "dist"
 
@@ -68,6 +68,29 @@ def stops(shift: str):
     if not rows:
         raise HTTPException(404, f"no stops for shift {shift}")
     return rows
+
+
+def _shift_rows(shift: str) -> list[dict]:
+    rows = [s for s in _stops() if s["shift"] == shift]
+    if not rows:
+        raise HTTPException(404, f"no stops for shift {shift}")
+    return rows
+
+
+@app.get("/api/insights")
+def shift_insights(shift: str):
+    """Manager summary: losses by cause and model-estimated savings per shift."""
+    return insights.shift_insights(_shift_rows(shift))
+
+
+@app.get("/api/report", response_class=HTMLResponse)
+def shift_report(shift: str, lang: str = "ru"):
+    """Printable shift report as a standalone HTML file."""
+    if lang not in i18n.LANGS:
+        raise HTTPException(400, f"lang must be one of {i18n.LANGS}")
+    html = insights.report_html(shift, insights.shift_insights(_shift_rows(shift)), lang)
+    name = f"shift-report-{shift[:10]}-{shift[11:13]}-{lang}.html"
+    return HTMLResponse(html, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.get("/api/trips")
