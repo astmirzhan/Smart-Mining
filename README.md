@@ -27,6 +27,12 @@
 
 ---
 
+## 🎬 Демо-видео
+
+https://github.com/user-attachments/assets/168683c0-b469-4a81-a919-6599cfd8a31a
+
+Две минуты: причины простоев, прогноз рейса и дашборд диспетчера на русском и казахском ([MP4 напрямую](https://raw.githubusercontent.com/astmirzhan/Smart-Mining/main/docs/demo/smart-mining-demo.mp4)).
+
 ## ⛏️ Что это
 
 На карьере самосвалы возят породу от экскаватора к дробилке или в отвал и часть времени стоят: в очереди, на заправке, из-за поломки, погоды или взрывных работ. Сейчас причину записывают вручную и неточно, поэтому руководитель не видит, где теряется время, а диспетчер не знает заранее, сколько займёт рейс.
@@ -54,8 +60,6 @@ Smart Mining Dispatcher решает обе задачи моделями маш
 Лучше baseline по обеим метрикам на каждом окне. Файлы ответов лежат в [`submission/`](submission) и проходят `validate.py` организаторов. F1 по классам, confusion matrix и коэффициенты модели рейсов: [`reports/metrics.json`](reports/metrics.json).
 
 ## 🖥️ Дашборд
-
-🎬 **Демо-видео (2 мин, RU и KZ):** [`docs/demo/smart-mining-demo.mp4`](docs/demo/smart-mining-demo.mp4)
 
 <img src="docs/readme/screens.png" alt="Экраны «Остановки» и «Рейсы» на ноутбуке" width="100%" />
 
