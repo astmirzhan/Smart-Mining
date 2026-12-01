@@ -55,6 +55,8 @@ Smart Mining Dispatcher решает обе задачи моделями маш
 
 ## 🖥️ Дашборд
 
+🎬 **Демо-видео (2 мин, RU и KZ):** [`docs/demo/smart-mining-demo.mp4`](docs/demo/smart-mining-demo.mp4)
+
 <img src="docs/readme/screens.png" alt="Экраны «Остановки» и «Рейсы» на ноутбуке" width="100%" />
 
 <p align="center">
