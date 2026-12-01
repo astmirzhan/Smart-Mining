@@ -74,13 +74,37 @@ def _by_hour(df: pd.DataFrame, eff: dict) -> list[dict]:
              "cycle": float(cyc[h]) if h in cyc else None} for h in range(12)]
 
 
-def _review(df: pd.DataFrame) -> dict:
+def _review(df: pd.DataFrame, labels: dict) -> dict:
     low = df[df["conf"] < config.REVIEW_CONF].sort_values("conf")
+    done = [labels[i] for i in low["id"] if i in labels]
     return {"threshold": config.REVIEW_CONF, "count": int(len(low)), "share": float(len(low) / max(len(df), 1)),
-            "ids": low["id"].head(50).tolist()}
+            "done": len(done), "fixed": sum(e["verdict"] == "fixed" for e in done),
+            "ids": [i for i in low["id"] if i not in labels][:50]}
 
 
-def shift_insights(stops: list[dict], fuel_rate: float = config.FUEL_RATE_LPH) -> dict:
+def compare_shifts(stops: list[dict], shift: str, fuel_rate: float = config.FUEL_RATE_LPH) -> dict:
+    """This shift against all shifts in the data: idle hours and idle fuel."""
+    df = pd.DataFrame(stops)
+    on = df["dur"].where(df["eng"] == 1, 0.0)
+    g = df.assign(on=on).groupby("shift").agg(idle=("dur", "sum"), on=("on", "sum")).sort_index()
+    rows = [{"shift": s, "idle_hours": float(r["idle"]) / 60, "liters": float(r["on"]) / 60 * fuel_rate}
+            for s, r in g.iterrows()]
+    avg = float(g["idle"].mean()) / 60
+    cur = next(r for r in rows if r["shift"] == shift)
+    delta = cur["idle_hours"] / avg - 1
+    rank = sorted(r["idle_hours"] for r in rows).index(cur["idle_hours"]) + 1
+    more = delta >= 0
+    if abs(delta) < 0.03:
+        text = _text(f"Простой на уровне среднего по {len(rows)} сменам",
+                     f"Тоқтау {len(rows)} ауысымның орташа деңгейінде")
+    else:
+        text = _text(
+            f"Простой на {_num(abs(delta) * 100, 0)}% {'больше' if more else 'меньше'} среднего по {len(rows)} сменам",
+            f"Тоқтау {len(rows)} ауысымның орташасынан {_num(abs(delta) * 100, 0)}% {'көп' if more else 'аз'}")
+    return {"shifts": rows, "avg_idle_hours": avg, "delta": delta, "rank": rank, "n": len(rows), "text": text}
+
+
+def shift_insights(stops: list[dict], fuel_rate: float = config.FUEL_RATE_LPH, labels: dict | None = None) -> dict:
     """Summary of one shift from the demo stop rows (predicted causes)."""
     df = pd.DataFrame(stops)
     trucks = int(df["truck"].nunique())
@@ -166,7 +190,7 @@ def shift_insights(stops: list[dict], fuel_rate: float = config.FUEL_RATE_LPH) -
         "peak_text": _text(
             f"Пик очереди у экскаваторов: {peak['h'] + 1}-й час смены, {_num(peak['queue_load'], 0)} мин ожидания",
             f"Экскаватор кезегінің шыңы: ауысымның {peak['h'] + 1}-сағаты, {_num(peak['queue_load'], 0)} минут күту"),
-        "review": _review(df),
+        "review": _review(df, labels or {}),
     }
 
 
@@ -192,6 +216,8 @@ REPORT_UI = {
     "review": ("На ручную проверку", "Өзіңіз тексеруге"),
     "review_line": ("{n} остановок с уверенностью модели ниже {t}%: {ids}",
                     "Модель сенімділігі {t}%-дан төмен {n} тоқтау: {ids}"),
+    "review_done": ("Проверено диспетчером: {d}, из них исправлено: {f}.",
+                    "Диспетчер тексерді: {d}, оның ішінде түзетілді: {f}."),
     "note": ("Причины определены моделью по данным остановок. Резерв посчитан моделью времени рейса для всех рейсов "
              "и пересчитан на смену; это оценка, а не гарантия.",
              "Себептерді модель тоқтау деректері бойынша анықтады. Резервті рейс уақыты моделі барлық рейстер бойынша "
@@ -217,6 +243,8 @@ def report_html(shift: str, ins: dict, lang: str) -> str:
                      for c in f["by_cause"])
     rv = ins["review"]
     review_line = u["review_line"].format(n=rv["count"], t=_num(rv["threshold"] * 100, 0), ids=", ".join(rv["ids"][:20]))
+    done_line = u["review_done"].format(d=rv.get("done", 0), f=rv.get("fixed", 0))
+    compare_line = f"<div class=m style='margin-top:6px'>{e(ins['compare']['text'][lang])}</div>" if "compare" in ins else ""
     kpi = lambda label, val: f"<div class=k><b>{val}</b><span>{label}</span></div>"
     return f"""<!doctype html><html lang="{'kk' if lang == 'kz' else 'ru'}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{u['title']} {e(shift)}</title>
@@ -231,13 +259,13 @@ table{{width:100%;border-collapse:collapse}} td{{padding:8px 6px;border-bottom:1
 @media print{{body{{margin:0}}}}
 </style></head><body>
 <h1>{u['title']}</h1><div class=m>{u['shift']} {e(shift)}</div>
-<div class=lead>{e(ins['headline'][lang])}</div>
+<div class=lead>{e(ins['headline'][lang])}{compare_line}</div>
 <div class=ks>{kpi(u['idle'], _num(ins['idle_hours'], 0))}{kpi(u['stops'], ins['stops'])}{kpi(u['trucks'], ins['trucks'])}{kpi(u['trips'], _num(ins['trips_est'], 0))}</div>
 <h2>{u['actions']}</h2><table>{rows_a}</table>
 <h2>{u['causes']}</h2><table><tr class=m><td>{u['cause']}</td><td class=n>{u['hours']}</td><td class=n>{u['share']}</td></tr>{rows_c}</table>
 <h2>{u['worst']}</h2><table>{rows_t}</table>
 <h2>{u['excav']}</h2><p>{e(ins['peak_text'][lang])}</p>
 <h2>{u['fuel']}</h2><p>{e(fuel_line)}</p><table>{rows_f}</table>
-<h2>{u['review']}</h2><p class=m>{e(review_line)}</p>
+<h2>{u['review']}</h2><p class=m>{e(review_line)}</p><p class=m>{e(done_line)}</p>
 <p class=note>{u['note']}</p>
 </body></html>"""

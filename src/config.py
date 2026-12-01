@@ -34,6 +34,14 @@ CLASSES = [
 # editable assumption (open sources give 30-50 l/h for heavy trucks idling).
 FUEL_RATE_LPH = 35.0
 
+# Dispatcher confirmations and corrections from the demo. They are made on test stops, so
+# they live outside git and nothing in training or prediction reads them (brief: no manual
+# labelling of the hidden test). FEEDBACK_PATH overrides the location (tests use a temp file).
+FEEDBACK_PATH = Path(os.environ.get("FEEDBACK_PATH", ROOT / "data" / "feedback" / "stop_labels.json"))
+
+# Stops longer than this many minutes are flagged as long in the demo (top ~10% of stops).
+LONG_STOP_MIN = 30
+
 # Stops with model confidence below this go to the "check by hand" list in the demo.
 REVIEW_CONF = 0.5
 

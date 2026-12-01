@@ -50,6 +50,7 @@ export function SummaryView({ meta, shift, onShift, onReview }: Props) {
             <button onClick={onReview}
               className="inline-flex items-center gap-2 rounded-xl bg-[#FDF1DC] px-4 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-[#FBE6C2]">
               <SearchCheck size={16} strokeWidth={2} /> {ins.review.count} {T.t("toReview")}
+              {ins.review.done > 0 && <span className="font-normal text-muted">· {T.t("checked")} {ins.review.done}</span>}
             </button>
             <a href={`/api/report?shift=${encodeURIComponent(shift)}&lang=${T.lang}&rate=${rate}`}
               className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-white transition-opacity hover:opacity-85">
@@ -67,6 +68,31 @@ export function SummaryView({ meta, shift, onShift, onReview }: Props) {
               <div className="text-[14px] text-muted">{label}</div>
             </div>
           ))}
+        </div>
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-[#EEEEF3] pt-4">
+          <div>
+            <div className="text-[14px] text-muted">{T.t("byShift")}</div>
+            <div className={`mt-1 text-[16px] font-medium ${Math.abs(ins.compare.delta) < 0.03 ? "text-ink" : ins.compare.delta > 0 ? "text-[#C2410C]" : "text-lime-deep"}`}>
+              {Math.abs(ins.compare.delta) < 0.03 ? "≈" : ins.compare.delta > 0 ? "↑" : "↓"} {ins.compare.text[T.lang]}
+            </div>
+          </div>
+          <div className="relative flex h-[44px] w-full max-w-[420px] items-end gap-1" role="img" aria-label={ins.compare.text[T.lang]}>
+            {(() => {
+              // Axis starts below the lowest shift so differences between shifts stay visible.
+              const vals = ins.compare.shifts.map((r) => r.idle_hours);
+              const lo = Math.min(...vals) * 0.8, max = Math.max(...vals);
+              const pct = (v: number) => `${((v - lo) / (max - lo)) * 100}%`;
+              return (<>
+                <span className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#B9BDC8]"
+                  style={{ bottom: pct(ins.compare.avg_idle_hours) }} />
+                {ins.compare.shifts.map((r) => (
+                  <button key={r.shift} onClick={() => onShift(r.shift)} title={`${shiftLabel(r.shift)}: ${T.fmt(r.idle_hours)} ${T.t("h")}`}
+                    aria-label={shiftLabel(r.shift)} className="flex-1 rounded-[4px] transition-opacity hover:opacity-75"
+                    style={{ height: pct(r.idle_hours), background: r.shift === shift ? "#A285F4" : "#E4DBFC" }} />
+                ))}
+              </>);
+            })()}
+          </div>
         </div>
       </Card>
 

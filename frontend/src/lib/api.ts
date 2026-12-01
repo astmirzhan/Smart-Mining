@@ -6,6 +6,7 @@ export interface Meta {
   metrics: { f1: number; f1_base: number; mae: number; mae_base: number; per_class: Record<string, number> };
   shifts: string[];
   review_conf: number;
+  long_stop_min: number;
   fuel_rate: number;
   trip_options: { models: string[]; weathers: string[]; surfaces: string[] };
 }
@@ -34,8 +35,11 @@ export interface Insights {
   fuel: { engine_hours: number; liters: number; rate: number; by_cause: { cause: string; hours: number; liters: number }[] };
   by_hour: { h: number; queue_load: number; stops: number }[];
   peak_hour: number; peak_text: Text;
-  review: { threshold: number; count: number; share: number; ids: string[] };
+  review: { threshold: number; count: number; share: number; done: number; fixed: number; ids: string[] };
+  compare: { shifts: { shift: string; idle_hours: number; liters: number }[]; avg_idle_hours: number; delta: number; rank: number; n: number; text: Text };
 }
+
+export interface Label { cause: string; model_cause: string; verdict: "ok" | "fixed"; at: string }
 
 export interface Forecast { minutes: number; base: number; factors: [string, number][]; lo: number; hi: number; coverage: number }
 
@@ -51,6 +55,10 @@ export const api = {
   insights: (shift: string, rate: number) =>
     get<Insights>(`/api/insights?shift=${encodeURIComponent(shift)}&rate=${rate}`),
   trips: () => get<Trip[]>("/api/trips?limit=200"),
+  labels: (shift: string) => get<Record<string, Label>>(`/api/feedback?shift=${encodeURIComponent(shift)}`),
+  label: (id: string, cause: string) =>
+    get<Label>("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, cause }) }),
+  unlabel: (id: string) => get<{ ok: boolean }>(`/api/feedback/${encodeURIComponent(id)}`, { method: "DELETE" }),
   forecast: (t: Trip) =>
     get<Forecast>("/api/forecast", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(t) }),
 };

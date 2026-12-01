@@ -1,9 +1,9 @@
 import { motion } from "framer-motion";
-import { Clock3, Filter, Truck as TruckIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Check, Clock3, Download, Filter, PenLine, SearchCheck, Timer, Truck as TruckIcon, Undo2, Wrench } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, Cell, Pie, PieChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import type { Meta, Stop } from "../lib/api";
-import { cap, COLORS, GROUPS, shiftLabel, useT } from "../lib/i18n";
+import { api, type Label, type Meta, type Stop } from "../lib/api";
+import { cap, COLORS, GROUPS, shiftLabel, soft, useT } from "../lib/i18n";
 import { Bar, Card, Gauge, Pill, Segmented } from "../components/ui";
 
 interface Props {
@@ -19,18 +19,39 @@ export function StopsView({ meta, stops, shift, onShift, initialGroup = "all" }:
   const [group, setGroup] = useState(initialGroup);
   const [truck, setTruck] = useState<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
+  const [labels, setLabels] = useState<Record<string, Label>>({});
+  const [picking, setPicking] = useState(false);
+  const tableRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    api.labels(shift).then((l) => live && setLabels(l)).catch(() => {});
+    return () => { live = false; };
+  }, [shift]);
+  useEffect(() => setPicking(false), [selId]);
+
+  const decide = (s: Stop, cause: string) =>
+    api.label(s.id, cause).then((l) => { setLabels((x) => ({ ...x, [s.id]: l })); setPicking(false); }).catch(() => {});
+  const undo = (s: Stop) =>
+    api.unlabel(s.id).then(() => setLabels((x) => { const y = { ...x }; delete y[s.id]; return y; })).catch(() => {});
+  const focusGroup = (g: string) => {
+    setGroup(g); setSelId(null); setTruck(null);
+    tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const sorted = useMemo(() => [...stops].sort((a, b) => (a.t < b.t ? 1 : -1)), [stops]);
   const low = (s: Stop) => s.conf < meta.review_conf;
   const inGroup = (s: Stop, key: string) => {
     if (key === "review") return low(s);
+    if (key === "long") return s.dur >= meta.long_stop_min;
+    if (key === "breakdown") return s.cause === "breakdown";
     const causes = GROUPS.find((g) => g.key === key)?.causes;
     return !causes || causes.includes(s.cause);
   };
   const table = useMemo(
     () => sorted.filter((s) => inGroup(s, group) && (!truck || s.truck === truck)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sorted, group, truck, meta.review_conf]);
+    [sorted, group, truck, meta.review_conf, meta.long_stop_min]);
   const sel = sorted.find((s) => s.id === selId) ?? table[0] ?? sorted[0];
 
   const idle = stops.reduce((a, s) => a + s.dur, 0);
@@ -61,10 +82,28 @@ export function StopsView({ meta, stops, shift, onShift, initialGroup = "all" }:
   const color = COLORS[sel.cause];
   const why = sel.why[T.lang];
   const selTruck = trucks.find((x) => x.id === sel.truck);
-  const m = meta.metrics;
+  const label = labels[sel.id];
+  const lowLeft = stops.filter((s) => low(s) && !labels[s.id]).length;
+  const attention: { key: string; n: number; text: string; icon: typeof Timer; tone: string }[] = [
+    { key: "long", n: stops.filter((s) => s.dur >= meta.long_stop_min).length,
+      text: `${T.t("longStops")}, ${T.t("fromMin")} ${meta.long_stop_min} ${T.t("min")}`, icon: Timer, tone: "#EEE8FD" },
+    { key: "breakdown", n: stops.filter((s) => s.cause === "breakdown").length, text: T.t("breakdowns"), icon: Wrench, tone: "#FCE3DF" },
+    { key: "review", n: lowLeft, text: T.t("left"), icon: SearchCheck, tone: "#FDF1DC" },
+  ];
 
   return (
     <div className="space-y-4">
+      <section aria-label={T.t("attention")} className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        {attention.map(({ key, n, text, icon: Icon, tone }) => (
+          <button key={key} onClick={() => focusGroup(key)}
+            className={`flex items-center gap-3.5 rounded-[20px] bg-white/70 px-4 py-3 text-left transition-colors hover:bg-white ${group === key ? "ring-2 ring-violet" : ""}`}>
+            <span className="grid h-10 w-10 flex-none place-items-center rounded-xl" style={{ background: tone }}><Icon size={19} strokeWidth={1.8} /></span>
+            <span className="text-[26px] font-medium leading-none tracking-[-0.03em]">{n}</span>
+            <span className="text-[14px] leading-tight text-muted">{text}</span>
+          </button>
+        ))}
+      </section>
+
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:min-h-[540px] xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)_minmax(340px,420px)]">
         {/* left column */}
         <div className="relative z-10 flex flex-col gap-4">
@@ -95,22 +134,42 @@ export function StopsView({ meta, stops, shift, onShift, initialGroup = "all" }:
           </Card>
 
           <Card>
-            <div className="flex items-baseline justify-between">
-              <h2 className="h-card">{T.t("quality")}</h2>
-              <span className="text-[13px] text-muted">macro-F1</span>
-            </div>
-            <div className="mt-5 flex items-end gap-4">
-              <div className="flex h-[52px] flex-1 items-end gap-[5px]">
-                {meta.classes.map((c) => (
-                  <motion.span key={c} title={`${T.cause(c)}: ${T.fmt(m.per_class[c] ?? 0, 2)}`} className="flex-1 rounded-[4px]"
-                    initial={false} animate={{ height: `${Math.max(10, (m.per_class[c] ?? 0) * 100)}%`, backgroundColor: c === sel.cause ? color : "#E7E8EE" }} />
-                ))}
+            <h2 className="h-card">{T.t("decision")}</h2>
+            {label ? (
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-[15px] font-medium">
+                  <span className={`grid h-7 w-7 place-items-center rounded-full ${label.verdict === "ok" ? "bg-[#E3F5DC] text-lime-deep" : "bg-violet-soft text-violet-deep"}`}>
+                    {label.verdict === "ok" ? <Check size={16} strokeWidth={2.4} /> : <PenLine size={15} strokeWidth={2} />}
+                  </span>
+                  {label.verdict === "ok" ? T.t("confirmed") : `${T.t("fixedTo")}: ${T.cause(label.cause)}`}
+                </span>
+                <button onClick={() => undo(sel)} title={T.t("undo")} aria-label={T.t("undo")}
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-line text-muted hover:text-ink"><Undo2 size={16} /></button>
               </div>
-              <div className="text-right">
-                <div className="text-[30px] font-medium leading-none tracking-[-0.03em]">{T.fmt(m.f1, 3)}</div>
-                <div className="mt-1 text-[13px] text-muted">baseline {T.fmt(m.f1_base, 3)}</div>
+            ) : picking ? (
+              <div className="mt-3">
+                <div className="mb-2 text-[13px] text-muted">{T.t("pickCause")}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {meta.classes.filter((c) => c !== sel.cause).map((c) => (
+                    <button key={c} onClick={() => decide(sel, c)}
+                      className="rounded-[10px] px-2.5 py-1 text-[13px] text-ink transition-opacity hover:opacity-75" style={{ background: soft(COLORS[c], 0.25) }}>
+                      {cap(T.cause(c))}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button onClick={() => decide(sel, sel.cause)}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-ink px-3 py-2.5 text-[15px] font-medium text-white hover:opacity-85">
+                  <Check size={17} strokeWidth={2.2} /> {T.t("correct")}
+                </button>
+                <button onClick={() => setPicking(true)}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-line px-3 py-2.5 text-[15px] font-medium hover:bg-[#F4F4F7]">
+                  <PenLine size={16} strokeWidth={2} /> {T.t("fix")}
+                </button>
+              </div>
+            )}
           </Card>
 
           <Card className="!py-4">
@@ -232,11 +291,18 @@ export function StopsView({ meta, stops, shift, onShift, initialGroup = "all" }:
       </section>
 
       {/* stops table */}
-      <section>
+      <section ref={tableRef} className="scroll-mt-4">
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="h-card flex items-center gap-3">{T.t("stops")}
-              <span className="rounded-[9px] border border-line px-2.5 py-0.5 text-[14px] font-medium">{table.length}</span></h2>
+              <span className="rounded-[9px] border border-line px-2.5 py-0.5 text-[14px] font-medium">{table.length}</span>
+              {group === "long" && <span className="text-[14px] font-normal text-muted">{T.t("long")}</span>}
+              {group === "breakdown" && <span className="text-[14px] font-normal text-muted">{cap(T.cause("breakdown"))}</span>}
+              {Object.keys(labels).length > 0 && (
+                <a href="/api/feedback.csv" className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#F2F2F5] px-2.5 py-1 text-[13px] font-normal text-muted hover:text-ink">
+                  <Download size={14} /> {T.t("exportCsv")}
+                </a>
+              )}</h2>
             <div className="w-full min-w-0 md:w-auto">
             <Segmented label="groups" value={group} onChange={(g) => { setGroup(g); setSelId(null); }}
               options={["all", ...GROUPS.map((g) => g.key), "review"].map((k) => ({
@@ -254,7 +320,8 @@ export function StopsView({ meta, stops, shift, onShift, initialGroup = "all" }:
                 className={`w-full rounded-2xl border px-4 py-3 text-left text-[15px] transition-colors md:grid md:h-[64px] md:grid-cols-[1fr_1fr_1.3fr_.8fr_.5fr_1.6fr] md:items-center md:gap-3 md:px-5 md:py-0 ${s.id === sel.id ? "border-violet bg-white shadow-[0_10px_24px_-18px_rgba(123,91,228,.7)]" : "border-[#F1F1F4] bg-[#FAFAFB] hover:bg-[#F4F4F7]"}`}>
                 <span className="flex items-center justify-between gap-2 md:contents">
                   <span className="flex items-center gap-1.5 font-medium md:font-normal">{s.id}
-                    {low(s) && <span className="h-2 w-2 rounded-full bg-[#F1AC3B]" title={T.t("reviewHint")} />}</span>
+                    {labels[s.id] ? <Check size={15} strokeWidth={2.4} className="text-lime-deep" aria-label={T.t("checked")} />
+                      : low(s) && <span className="h-2 w-2 rounded-full bg-[#F1AC3B]" title={T.t("reviewHint")} />}</span>
                   <span className="md:hidden"><Pill color={COLORS[s.cause]}>{cap(T.cause(s.cause))}</Pill></span>
                 </span>
                 <span className="mt-1 block text-[13.5px] text-muted md:hidden">{s.truck}, {cap(T.value(s.loc))}, {s.t.slice(11)}, {T.fmt(s.dur)} {T.t("min")}</span>

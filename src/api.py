@@ -6,11 +6,11 @@ Run: make demo   ->  http://localhost:8501
 from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, export_demo, i18n, insights, modeling, trip_linear, train_trips
+from . import config, export_demo, feedback, i18n, insights, modeling, trip_linear, train_trips
 
 DIST = config.ROOT / "frontend" / "dist"
 
@@ -55,6 +55,7 @@ def meta():
         "metrics": export_demo.metrics_payload(),
         "shifts": shifts,
         "review_conf": config.REVIEW_CONF,
+        "long_stop_min": config.LONG_STOP_MIN,
         "fuel_rate": config.FUEL_RATE_LPH,
         "trip_options": {
             "models": model["spec"]["models"],
@@ -85,7 +86,9 @@ def shift_insights(shift: str, rate: float = Query(config.FUEL_RATE_LPH, gt=0, l
 
     rate is the idle fuel burn in litres per hour (an assumption the manager can change).
     """
-    return insights.shift_insights(_shift_rows(shift), rate)
+    ins = insights.shift_insights(_shift_rows(shift), rate, feedback.load())
+    ins["compare"] = insights.compare_shifts(_stops(), shift, rate)
+    return ins
 
 
 @app.get("/api/report", response_class=HTMLResponse)
@@ -93,9 +96,50 @@ def shift_report(shift: str, lang: str = "ru", rate: float = Query(config.FUEL_R
     """Printable shift report as a standalone HTML file."""
     if lang not in i18n.LANGS:
         raise HTTPException(400, f"lang must be one of {i18n.LANGS}")
-    html = insights.report_html(shift, insights.shift_insights(_shift_rows(shift), rate), lang)
+    ins = insights.shift_insights(_shift_rows(shift), rate, feedback.load())
+    ins["compare"] = insights.compare_shifts(_stops(), shift, rate)
+    html = insights.report_html(shift, ins, lang)
     name = f"shift-report-{shift[:10]}-{shift[11:13]}-{lang}.html"
     return HTMLResponse(html, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+class Label(BaseModel):
+    id: str
+    cause: str
+
+
+@app.get("/api/feedback")
+def get_feedback(shift: str | None = None):
+    """Dispatcher confirmations / corrections, by stop id (optionally one shift)."""
+    data = feedback.load()
+    if shift:
+        ids = {s["id"] for s in _shift_rows(shift)}
+        data = {k: v for k, v in data.items() if k in ids}
+    return data
+
+
+@app.post("/api/feedback")
+def post_feedback(label: Label):
+    """Confirm the model's cause (same code) or correct it (another code)."""
+    stop = next((s for s in _stops() if s["id"] == label.id), None)
+    if stop is None:
+        raise HTTPException(404, f"no stop {label.id}")
+    if label.cause not in config.CLASSES:
+        raise HTTPException(400, f"cause must be one of {config.CLASSES}")
+    return feedback.save(label.id, stop["cause"], label.cause)
+
+
+@app.delete("/api/feedback/{stop_id}")
+def delete_feedback(stop_id: str):
+    feedback.remove(stop_id)
+    return {"ok": True}
+
+
+@app.get("/api/feedback.csv", response_class=PlainTextResponse)
+def export_feedback():
+    """Labels for retraining on a real site (not used by this pipeline)."""
+    return PlainTextResponse(feedback.to_csv(feedback.load()), media_type="text/csv",
+                             headers={"Content-Disposition": 'attachment; filename="stop-labels.csv"'})
 
 
 @app.get("/api/trips")
